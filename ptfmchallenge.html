@@ -327,12 +327,13 @@ main section.hero.banner{padding:64px 18px;background:linear-gradient(180deg,rgb
 <div class="box" id="auth"></div>
 
 <section><h2>How to claim</h2><ul>
-<li>You must join <a href="https://discord.gg/bqjakfAh7D" target="_blank" rel="noopener">our Discord</a> to claim a challenge.</li>
+<li>To claim a challenge you must join <a href="https://discord.gg/bqjakfAh7D" target="_blank" rel="noopener">our Discord</a> or <a href="https://chat.whatsapp.com/CtMo8A6i4EmC78SoEA16TE?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener">our WhatsApp group</a>.</li>
+<li>Screenshots must be submitted on either Discord or WhatsApp.</li>
 <li>You must have the <a href="https://play.google.com/store/apps/details?id=com.lksinteractive.ptfm" target="_blank" rel="noopener">latest game version</a>.</li>
 <li>Using mods will get your account banned or suspended and all your earnings blocked.</li>
 <li>Using AI to generate images will get your account banned.</li>
 <li>Provide all the details asked in the challenge or you won't be able to claim it.</li>
-<li>Use the same name in Discord as your account, or claiming will be difficult.</li>
+<li>Use the same name on Discord or WhatsApp as your account, or claiming will be difficult.</li>
 <li>Claims may take 5-7 days.</li></ul></section>
 
 <section class="game" data-ch="1" id="c1"><div class="game-head"><span class="tag">Challenge 1</span><h2>Win the Premier League title</h2></div><div class="game-body">
@@ -389,7 +390,10 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
     if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
-const av = n => `<span class="av">${esc((n || "?")[0].toUpperCase())}</span>`;
+const COLORS = { purple: "#6d28d9", black: "#111014", blue: "#1d4ed8", green: "#15803d", red: "#b91c1c" };
+const nopic = c => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${COLORS[c] || COLORS.purple}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+const av = c => `<img class="av" src="${nopic(c)}" alt="">`;
+let myColor, colorStop;
 function openAuth(signup) {
   const d = $("#dlg");
   d.innerHTML = `<button class="x" aria-label="Close">✕</button><h2>${signup ? "Create your account" : "Welcome back"}</h2>
@@ -436,7 +440,7 @@ function authBox() {
   if (me) {
     if (profile || loadError) $("#dlg").close(); box.hidden = !loadError;
     if (loadError) box.textContent = "Could not load your profile (" + loadError + "). Refresh the page.";
-    chip.innerHTML = `<button class="chipbtn">${av(name)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
+    chip.innerHTML = `<button class="chipbtn">${av(myColor)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
     chip.querySelector(".chipbtn").onclick = () => missing ? askName() : chip.querySelector(".menu").hidden ^= 1;
     chip.querySelector(".menu button").onclick = () => auth.signOut();
   } else {
@@ -476,6 +480,8 @@ function start(callback) {
     me = u; profile = null; if (stop) stop();
     authBox(); onUser();
     loadError = "";
+    if (colorStop) colorStop(); colorStop = null; myColor = undefined;
+    if (u) colorStop = db.doc("profiles/" + u.uid).onSnapshot(d => { myColor = d.data()?.color; authBox(); }, () => {});
     if (u) stop = db.doc("users/" + u.uid).onSnapshot({ includeMetadataChanges: true }, d => {
       profile = d.data() || null; missing = !d.exists && !d.metadata.fromCache;
       if (profile?.status === "banned") { alert("This account has been shut down."); return auth.signOut(); }
@@ -500,7 +506,7 @@ let claims = null;   // set from the admin page
 
 function row(c, reply) {
   const liked = me && c.likes.includes(me.uid) ? " on" : "";
-  return `<div class="cm${reply ? " reply" : ""}${cards[c.uid]?.admin ? " gold" : ""}">${av(c.name)}<div><div class="bubble"><a href="profile.html?u=${esc(c.uid)}"><b>${esc(c.name)}</b></a>${cards[c.uid]?.verified ? badge : ""}<p>${esc(c.text)}</p></div>
+  return `<div class="cm${reply ? " reply" : ""}${cards[c.uid]?.admin ? " gold" : ""}">${av(cards[c.uid]?.color)}<div><div class="bubble"><a href="profile.html?u=${esc(c.uid)}"><b>${esc(c.name)}</b></a>${cards[c.uid]?.verified ? badge : ""}<p>${esc(c.text)}</p></div>
   <small>${c.time ? c.time.toDate().toLocaleString() : "now"}</small><button class="mini${liked}" data-like="${c.id}">Like ${c.likes.length}</button><button class="mini" data-reply="${c.id}">Reply</button>${isAdmin ? `<button class="mini" data-remove="${c.id}">Delete</button>` : ""}</div></div>`;
 }
 

@@ -313,8 +313,11 @@ main .cm{display:flex;gap:10px;border:0;padding:8px 0}.bubble{background:#f6f2ff
 .write{display:flex;gap:8px;align-items:center}main .write input{flex:1;min-width:0;margin:0;border-radius:99px}main .write button{margin:0}
 #dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
 .vb{width:1.05em;height:1.05em;vertical-align:-.15em;margin-left:4px;flex:none}
+.tabs3{display:flex;gap:6px;position:sticky;top:calc(var(--nav-h) + 8px);z-index:5;padding:6px;background:#f1e8ff;border-radius:999px;margin-bottom:14px}
+main .tabs3 button{flex:1;margin:0;padding:6px;background:none;color:#5b21b6}main .tabs3 button.on{background:#6d28d9;color:#fff}
+.line{display:flex;align-items:center;gap:10px}.line div{flex:1;min-width:0}.line small{display:block;color:var(--muted)}main button:disabled{opacity:.4}.money{color:#15803d}#admin{min-height:60vh}
 </style></head><body>
-<main><h1>Manage accounts</h1><div class="box" id="auth"></div><div id="claims"></div><div id="list"></div></main>
+<main><h1>Manage accounts</h1><div class="box" id="auth"></div><div id="admin"></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -359,7 +362,10 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
     if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
-const av = n => `<span class="av">${esc((n || "?")[0].toUpperCase())}</span>`;
+const COLORS = { purple: "#6d28d9", black: "#111014", blue: "#1d4ed8", green: "#15803d", red: "#b91c1c" };
+const nopic = c => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${COLORS[c] || COLORS.purple}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+const av = c => `<img class="av" src="${nopic(c)}" alt="">`;
+let myColor, colorStop;
 function openAuth(signup) {
   const d = $("#dlg");
   d.innerHTML = `<button class="x" aria-label="Close">✕</button><h2>${signup ? "Create your account" : "Welcome back"}</h2>
@@ -406,7 +412,7 @@ function authBox() {
   if (me) {
     if (profile || loadError) $("#dlg").close(); box.hidden = !loadError;
     if (loadError) box.textContent = "Could not load your profile (" + loadError + "). Refresh the page.";
-    chip.innerHTML = `<button class="chipbtn">${av(name)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
+    chip.innerHTML = `<button class="chipbtn">${av(myColor)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
     chip.querySelector(".chipbtn").onclick = () => missing ? askName() : chip.querySelector(".menu").hidden ^= 1;
     chip.querySelector(".menu button").onclick = () => auth.signOut();
   } else {
@@ -446,6 +452,8 @@ function start(callback) {
     me = u; profile = null; if (stop) stop();
     authBox(); onUser();
     loadError = "";
+    if (colorStop) colorStop(); colorStop = null; myColor = undefined;
+    if (u) colorStop = db.doc("profiles/" + u.uid).onSnapshot(d => { myColor = d.data()?.color; authBox(); }, () => {});
     if (u) stop = db.doc("users/" + u.uid).onSnapshot({ includeMetadataChanges: true }, d => {
       profile = d.data() || null; missing = !d.exists && !d.metadata.fromCache;
       if (profile?.status === "banned") { alert("This account has been shut down."); return auth.signOut(); }
@@ -458,95 +466,173 @@ function start(callback) {
 
 </script>
 <script>
-let users = [], watching, claimStop, cards = null, cardStop;
-function syncCards() {   // public card mirrors each player's status; admins get their own check
+const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
+const TABS = ["Challenges", "Players", "Withdrawals"];
+const money = c => "$" + (c / 100).toFixed(2), total = list => list.reduce((n, w) => n + w.cents, 0);
+const date = t => t ? t.toDate().toLocaleDateString("en-GB") : "";
+let users = [], cards = null, claims = {}, wins = [], payouts = [], stops = [], checked = null, ok = false;
+let tab = 0, search = "", openPlayer = "", openPayout = "", note = "";
+const root = $("#admin");
+
+const badFail = e => { note = "Could not load: " + e.code + ". Publish the new Firestore rules."; render(); };
+function draw() {   // nothing is loaded or shown until the database confirms you are an admin
+  const uid = me?.uid || null;
+  if (uid === checked) return;
+  checked = uid; ok = false; stops.forEach(f => f()); stops = []; users = []; cards = null; claims = {}; wins = []; payouts = []; note = "";
+  if (!uid) return root.innerHTML = "<section><p>This page is for admins only.</p></section>";
+  root.innerHTML = "<p>Checking access...</p>";
+  const deny = () => { if (checked === uid) root.innerHTML = "<section><h2>Admins only</h2><p>Your account does not have access to this page.</p></section>"; };
+  db.doc("admins/" + uid).get().then(d => { if (checked !== uid) return; if (!d.exists) return deny(); ok = true; watch(); }).catch(deny);
+}
+function watch() {
+  shell();
+  const list = q => q.docs.map(d => ({ id: d.id, ...d.data() }));
+  const on = (name, f) => stops.push(db.collection(name).onSnapshot(q => { f(q); render(); }, badFail));
+  on("users", q => { users = list(q); syncCards(); });
+  on("profiles", q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); syncCards(); });
+  on("claims", q => claims = Object.fromEntries(q.docs.map(d => [d.id, d.data()])));
+  on("wins", q => wins = list(q));
+  on("payouts", q => payouts = list(q));
+}
+function syncCards() {   // public card mirrors each player's status
   if (!cards) return;
   users.forEach(u => {
-    const c = cards[u.id], check = u.id === me.uid && !c?.verified;
-    if (!c || check || (c.status || "safe") !== u.status) db.doc("profiles/" + u.id).set({ name: u.name, status: u.status, verified: u.id === me.uid || !!c?.verified }, { merge: true });
+    const c = cards[u.id];
+    if (!c || (c.status || "safe") !== u.status) db.doc("profiles/" + u.id).set({ name: u.name, status: u.status, verified: !!c?.verified }, { merge: true });
   });
 }
-function paintChecks() {
-  document.querySelectorAll("[data-verify]").forEach(b => b.textContent = cards?.[b.closest("section").dataset.id]?.verified ? "Remove check" : "Give check");
+function shell() {
+  root.innerHTML = `<nav class="tabs3">${TABS.map((t, i) => `<button data-tab="${i}">${t}</button>`).join("")}</nav><p id="note" role="status"></p>
+    <div class="panel">${Object.entries(titles).map(([ch, t]) => `<section data-ch-id="${ch}"><h3>${t}</h3><span class="pill">Checking...</span><input list="names" placeholder="Paste player name" aria-label="Player name">
+      <button data-act="claim">Mark claimed</button><button class="alt" data-act="reopen">Reopen for a new winner</button><button class="alt" data-act="cancel">Cancel claim</button></section>`).join("")}<datalist id="names"></datalist></div>
+    <div class="panel"><input id="search" placeholder="Search players by name"><div id="players"></div></div>
+    <div class="panel"><p>Verified payouts are paid on the 21st to 25th of every month.</p><div id="requests"></div></div>`;
+  $("#search").oninput = e => { search = e.target.value; players(); };
+  show(tab);
 }
-function watchCards() {   // creates missing public cards; admins get their own check
-  if (cardStop) return;
-  cardStop = db.collection("profiles").onSnapshot(q => {
-    cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()]));
-    syncCards(); paintChecks();
+function show(i) {
+  tab = Math.max(0, Math.min(2, i));
+  root.querySelectorAll(".panel").forEach((p, n) => p.hidden = n !== tab);
+  root.querySelectorAll("[data-tab]").forEach((b, n) => b.classList.toggle("on", n === tab));
+}
+function render() {
+  if (!ok) return;
+  $("#note").textContent = note;
+  const waiting = payouts.filter(p => p.status === "pending" || p.status === "verified").length;
+  root.querySelector('[data-tab="2"]').textContent = "Withdrawals" + (waiting ? ` (${waiting})` : "");
+  root.querySelectorAll("[data-ch-id]").forEach(el => {
+    const who = claims[el.dataset.chId]?.name, tag = el.querySelector(".pill");
+    tag.textContent = who ? "Claimed by " + who : "Unclaimed"; tag.classList.toggle("good", !!who);
   });
+  $("#names").innerHTML = users.map(u => `<option value="${esc(u.name)}">`).join("");
+  players(); requests();
 }
-const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
-function showClaims() {
-  if (claimStop) return;
-  $("#claims").innerHTML = `<section><h2>Challenge claims</h2>${Object.entries(titles).map(([ch, t]) => `<div data-ch-id="${ch}"><h3>${t}</h3><span class="pill">Checking...</span><input placeholder="Paste player name" aria-label="Player name for ${t}"><button data-save>Mark claimed</button><button class="alt" data-clear>Unclaim</button></div>`).join("")}<p id="claimMsg" role="status"></p></section>`;
-  claimStop = db.collection("claims").onSnapshot(q => {
-    const names = Object.fromEntries(q.docs.map(d => [d.id, d.data().name]));
-    $("#claims").querySelectorAll("[data-ch-id]").forEach(el => {
-      const who = names[el.dataset.chId], tag = el.querySelector(".pill");
-      tag.textContent = who ? "Claimed by " + who : "Unclaimed";
-      tag.classList.toggle("good", !!who);
+function players() {
+  const q = search.trim().toLowerCase();
+  $("#players").innerHTML = users.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map(u => {
+    const c = cards?.[u.id] || {}, open = openPlayer === u.id;
+    return `<section data-id="${u.id}"><div class="line">${av(c.color)}<div><b>${esc(u.name)}</b>${c.verified ? badge : ""}</div><span class="pill ${u.status === "safe" ? "good" : "bad"}">${esc(u.status)}</span></div>
+      <button class="alt" data-act="options">${open ? "Hide options" : "View options"}</button>${!open ? "" : `<p>${esc(u.email)}</p><p>Total paid out: <b>${money(Math.round((u.paid || 0) * 100))}</b></p>
+      <label>Status<select>${["safe", "suspended", "banned"].map(s => `<option ${s === u.status ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+      <button data-act="verify">${c.verified ? "Remove verification" : "Verify account"}</button><button class="alt" data-act="copy">Copy name</button>
+      <button class="alt" data-act="unclaim">Remove their claims</button><button class="alt" data-act="wipe">Delete their comments</button><button data-act="delete">Delete account</button>`}</section>`;
+  }).join("") || "<p>No players found.</p>";
+}
+function requests() {
+  const order = { pending: 0, verified: 1, paid: 2, rejected: 3 };
+  $("#requests").innerHTML = [...payouts].sort((a, b) => order[a.status] - order[b.status] || (b.at?.seconds || 0) - (a.at?.seconds || 0)).map(p => {
+    const mine = wins.filter(w => w.payout === p.id), open = openPayout === p.id, u = users.find(u => u.id === p.uid);
+    const cents = p.cents || total(mine), live = p.status === "pending" || p.status === "verified";
+    return `<section data-pay="${p.id}"><div class="line"><div><b>${esc(p.name)}</b><small>${date(p.at)}</small></div><b class="money">${money(p.status === "rejected" ? 0 : cents)}</b><span class="pill ${p.status === "rejected" ? "bad" : p.status === "pending" ? "" : "good"}">${esc(p.status)}</span></div>
+      <button class="alt" data-act="view">${open ? "Close" : "Open request"}</button>${!open ? "" : `<p>PayPal: <b style="user-select:all">${esc(p.paypal)}</b></p>
+      <p>Account status: <b>${esc(u?.status || "deleted")}</b></p><h3>Challenges in this request</h3>${mine.map(w => `<p>${titles[w.ch]} (${date(w.at)}) <b>${money(w.cents)}</b></p>`).join("") || "<p>None.</p>"}
+      ${cents < 100 && live ? "<p><b>Warning: this is below the $1.00 minimum.</b></p>" : ""}
+      ${!live ? "" : `<button class="alt" data-act="copymail">Copy PayPal</button><button data-act="check" ${p.status === "pending" ? "" : "disabled"}>${p.status === "pending" ? "Verify" : "Verified"}</button><button data-act="paid" ${p.status === "verified" && u?.status === "safe" ? "" : "disabled"}>Paid</button><button class="alt" data-act="reject">Reject</button>`}`}</section>`;
+  }).join("") || "<p>No withdrawal requests yet.</p>";
+}
+
+const run = async f => { try { await f(); note = "Done."; } catch (e) { note = "Not done: " + (e.code || e.message); alert(note); } render(); };
+const removeAll = async (b, name, field, value) => (await db.collection(name).where(field, "==", value).get()).forEach(d => b.delete(d.ref));
+
+root.addEventListener("click", e => {
+  const t = e.target.closest("button");
+  if (!t || !ok) return;
+  if (t.dataset.tab) return show(+t.dataset.tab);
+  const act = t.dataset.act, F = firebase.firestore.FieldValue;
+  const chEl = t.closest("[data-ch-id]"), pEl = t.closest("[data-id]"), rEl = t.closest("[data-pay]");
+
+  if (chEl) {
+    const ch = chEl.dataset.chId, claim = claims[ch], input = chEl.querySelector("input");
+    if (act === "claim") {
+      const typed = input.value.trim().replace(/\s+/g, " ").toLowerCase(), u = users.find(u => u.name.toLowerCase() === typed);
+      if (!u) return alert("No account has that name.");
+      if (u.status !== "safe") return alert(u.name + " is " + u.status + " and can't claim.");
+      if (claim) return alert("Already claimed. Reopen or cancel that claim first.");
+      return run(async () => {
+        const b = db.batch(), win = db.collection("wins").doc();
+        b.set(win, { uid: u.id, ch: +ch, cents: 10, at: F.serverTimestamp(), payout: "" });
+        b.set(db.doc("claims/" + ch), { name: u.name, uid: u.id, win: win.id });
+        await b.commit(); input.value = "";
+      });
+    }
+    if (!claim) return alert("This challenge is not claimed.");
+    if (act === "reopen" && confirm("Reopen it? " + claim.name + " keeps the money.")) return run(() => db.doc("claims/" + ch).delete());
+    if (act === "cancel") {
+      const win = wins.find(w => w.id === claim.win);
+      if (win?.payout) return alert("That money is already in a withdrawal request. Reject the request first.");
+      if (confirm("Cancel the claim and take back the money from " + claim.name + "?")) return run(async () => {
+        const b = db.batch(); b.delete(db.doc("claims/" + ch)); if (win) b.delete(db.doc("wins/" + win.id)); await b.commit();
+      });
+    }
+    return;
+  }
+
+  if (rEl) {
+    const p = payouts.find(p => p.id === rEl.dataset.pay), ref = db.doc("payouts/" + p.id), mine = wins.filter(w => w.payout === p.id);
+    if (act === "view") { openPayout = openPayout === p.id ? "" : p.id; return requests(); }
+    if (act === "copymail") return navigator.clipboard.writeText(p.paypal);
+    if (act === "check") return run(() => ref.update({ status: "verified" }));
+    if (act === "paid" && confirm(`Mark ${money(total(mine))} to ${p.paypal} as paid?`)) return run(async () => {
+      const b = db.batch(), u = users.find(u => u.id === p.uid);
+      b.update(ref, { status: "paid", cents: total(mine), paidAt: F.serverTimestamp() });
+      b.update(db.doc("users/" + p.uid), { paid: (Math.round((u.paid || 0) * 100) + total(mine)) / 100 });
+      await b.commit();
     });
-  }, e => { $("#claimMsg").textContent = "Could not load claims: " + e.code; });
-}
-$("#claims").addEventListener("click", async e => {
-  const el = e.target.closest("[data-ch-id]"), save = e.target.hasAttribute("data-save");
-  if (!el || !(save || e.target.hasAttribute("data-clear"))) return;
-  const ch = el.dataset.chId, input = el.querySelector("input"), out = $("#claimMsg");
-  const typed = input.value.trim().replace(/\s+/g, " ").toLowerCase();
-  const user = users.find(u => u.name.toLowerCase() === typed);
-  if (save && user && user.status !== "safe") return out.textContent = user.name + " is " + user.status + " and can't claim.";
-  if (save && !user) return out.textContent = "No account has that name. Use Copy name below, then paste it.";
-  if (!save && !confirm("Set this challenge back to Unclaimed?")) return;
-  try {
-    const ref = db.doc("claims/" + ch);
-    await (save ? ref.set({ name: user.name }) : ref.delete());
-    input.value = "";
-    out.textContent = save ? "Saved: " + user.name : "Challenge is now unclaimed.";
-  } catch (err) { out.textContent = "Not saved: " + err.code; }
-});
-function draw() {
-  if (!me) { if (watching) watching(); watching = null; if (claimStop) claimStop(); claimStop = null; if (cardStop) cardStop(); cardStop = null; cards = null; $("#claims").innerHTML = ""; return $("#list").innerHTML = "<p>Log in with your admin account.</p>"; }
-  if (watching) return;
-  watching = db.collection("users").onSnapshot(q => {
-    showClaims();
-    users = q.docs.map(d => ({ id: d.id, ...d.data() }));
-    $("#list").innerHTML = users.map(u => `<section data-id="${u.id}"><h2>${esc(u.name)}</h2><p>${esc(u.email)}</p>
-    <label>Status<select>${["safe", "suspended", "banned"].map(s => `<option ${s === u.status ? "selected" : ""}>${s}</option>`).join("")}</select></label>
-    <label>Total already paid out (<b style="color:#15803d">$</b>)<input type="number" step="0.1" min="0" value="${+u.paid || 0}"></label>
-    <button data-verify>Give check</button><button class="alt" data-copy>Copy name</button><button class="alt" data-unclaim>Remove their claims</button><button class="alt" data-wipe>Delete their comments</button><button data-del>Delete account</button></section>`).join("");
-    watchCards(); syncCards(); paintChecks();
-  }, err => {
-    watching = null;
-    $("#list").innerHTML = `<section><h2>Admin access blocked</h2><p>Error: <b>${esc(err.code)}</b></p><p>Signed in as ${esc(me.email)}</p><p>Your user ID:<br><b style="user-select:all">${esc(me.uid)}</b></p><button onclick="navigator.clipboard.writeText(me.uid);this.textContent='Copied'">Copy ID</button></section>`;
+    if (act === "reject" && confirm("Reject this request? The money goes back to their balance.")) return run(async () => {
+      const b = db.batch(); b.update(ref, { status: "rejected" }); mine.forEach(w => b.update(db.doc("wins/" + w.id), { payout: "" })); await b.commit();
+    });
+    return;
+  }
+
+  if (!pEl) return;
+  const u = users.find(u => u.id === pEl.dataset.id);
+  if (act === "options") { openPlayer = openPlayer === u.id ? "" : u.id; return players(); }
+  if (act === "copy") return navigator.clipboard.writeText(u.name);
+  if (act === "verify") return run(() => db.doc("profiles/" + u.id).set({ name: u.name, verified: !cards?.[u.id]?.verified }, { merge: true }));
+  if (act === "wipe" && confirm("Delete all comments by " + u.name + "?")) return run(async () => { const b = db.batch(); await removeAll(b, "comments", "uid", u.id); await b.commit(); });
+  if (act === "unclaim" && confirm("Remove all claims by " + u.name + "? Money not yet requested is removed too.")) return run(async () => {
+    const b = db.batch(); await removeAll(b, "claims", "name", u.name);
+    wins.filter(w => w.uid === u.id && !w.payout).forEach(w => b.delete(db.doc("wins/" + w.id))); await b.commit();
   });
-}
-$("#list").addEventListener("change", e => {
-  const id = e.target.closest("section").dataset.id;
-  db.doc("users/" + id).update(e.target.tagName === "SELECT" ? { status: e.target.value } : { paid: +e.target.value });
-});
-$("#list").addEventListener("click", async e => {
-  const s = e.target.closest("section"), u = s && users.find(u => u.id === s.dataset.id);
-  if (e.target.hasAttribute("data-verify")) db.doc("profiles/" + u.id).set({ name: u.name, verified: !cards?.[u.id]?.verified }, { merge: true }).catch(err => alert("Not saved: " + err.code));
-  const wipe = e.target.hasAttribute("data-wipe"), unclaim = e.target.hasAttribute("data-unclaim");
-  if ((wipe || unclaim) && confirm((wipe ? "Delete all comments by " : "Remove all claims by ") + u.name + "?")) {
-    try {
-      const q = wipe ? await db.collection("comments").where("uid", "==", u.id).get() : await db.collection("claims").where("name", "==", u.name).get();
-      const b = db.batch(); q.forEach(d => b.delete(d.ref)); await b.commit();
-      alert("Done.");
-    } catch (err) { alert("Not done: " + err.code); }
-  }
-  if (e.target.hasAttribute("data-copy")) navigator.clipboard.writeText(u.name);
-  if (e.target.hasAttribute("data-del") && confirm("Delete " + u.name + " and their comments?")) {
+  if (act === "delete" && confirm("Delete " + u.name + " and everything they posted?")) return run(async () => {
     const b = db.batch();
-    (await db.collection("comments").where("uid", "==", u.id).get()).forEach(d => b.delete(d.ref));
-    (await db.collection("likes").where("uid", "==", u.id).get()).forEach(d => b.delete(d.ref));
-    (await db.collection("claims").get()).forEach(d => { if (d.data().name.toLowerCase() === u.name.toLowerCase()) b.delete(d.ref); });
-    for (const side of ["from", "to"]) (await db.collection("follows").where(side, "==", u.id).get()).forEach(d => b.delete(d.ref));
-    b.delete(db.doc("profiles/" + u.id));
-    b.delete(db.doc("users/" + u.id)); b.delete(db.doc("names/" + u.name.toLowerCase()));
+    for (const n of ["comments", "likes", "wins", "payouts"]) await removeAll(b, n, "uid", u.id);
+    for (const side of ["from", "to"]) await removeAll(b, "follows", side, u.id);
+    await removeAll(b, "claims", "name", u.name);
+    ["wallets/", "profiles/", "users/"].forEach(p => b.delete(db.doc(p + u.id))); b.delete(db.doc("names/" + u.name.toLowerCase()));
     await b.commit();
-  }
+  });
 });
+root.addEventListener("change", e => {
+  if (e.target.tagName !== "SELECT") return;
+  const id = e.target.closest("[data-id]").dataset.id, status = e.target.value;
+  run(async () => { const b = db.batch(); b.update(db.doc("users/" + id), { status }); b.set(db.doc("profiles/" + id), { status }, { merge: true }); await b.commit(); });
+});
+let sx = 0, sy = 0;   // swipe left or right between panels
+root.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+root.addEventListener("touchend", e => {
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (ok && Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && !e.target.closest("input,select")) show(tab + (dx < 0 ? 1 : -1));
+}, { passive: true });
 start(draw);
 </script></body></html>

@@ -318,7 +318,7 @@ main .prize .pill{margin:0}
 #dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
 .vb{width:1.05em;height:1.05em;vertical-align:-.15em;margin-left:4px;flex:none}
 main h1{display:none}main section.card{padding:0;overflow:hidden}
-.cover{height:150px;background:linear-gradient(180deg,transparent 40%,rgba(27,16,51,.6)),url('https://images.unsplash.com/photo-1679391029864-d46f366a456b?auto=format&fit=crop&w=1000&q=60') center/cover,#2e1065}
+.cover{height:130px}.swatch{}main .swatch{width:38px;height:38px;min-height:38px;padding:0;margin:0;border:3px solid #fff;box-shadow:0 0 0 1px #cbb8ee}main .swatch[aria-pressed=true]{box-shadow:0 0 0 3px #1d9bf0}main button:disabled{opacity:.4;cursor:default}
 .item.unread b,.item.unread small{font-weight:900;color:var(--text)}.dot{flex:none;min-width:12px;height:12px;border-radius:50%;background:#1d9bf0}.item .state{flex:none;font-size:.8rem;color:var(--muted)}.receipt{align-self:flex-end;color:var(--muted);font-size:.8rem}
 .who{padding:0 18px 20px;text-align:center}.pfp{width:112px;height:112px;margin-top:-56px;border-radius:50%;border:5px solid #fff;background:#e5e0ef;box-shadow:var(--shadow);position:relative}
 .who h2{font:900 1.35rem Orbitron,sans-serif;margin-top:8px}.muted{color:var(--muted)}
@@ -374,7 +374,10 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
     if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
-const av = n => `<span class="av">${esc((n || "?")[0].toUpperCase())}</span>`;
+const COLORS = { purple: "#6d28d9", black: "#111014", blue: "#1d4ed8", green: "#15803d", red: "#b91c1c" };
+const nopic = c => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${COLORS[c] || COLORS.purple}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+const av = c => `<img class="av" src="${nopic(c)}" alt="">`;
+let myColor, colorStop;
 function openAuth(signup) {
   const d = $("#dlg");
   d.innerHTML = `<button class="x" aria-label="Close">✕</button><h2>${signup ? "Create your account" : "Welcome back"}</h2>
@@ -421,7 +424,7 @@ function authBox() {
   if (me) {
     if (profile || loadError) $("#dlg").close(); box.hidden = !loadError;
     if (loadError) box.textContent = "Could not load your profile (" + loadError + "). Refresh the page.";
-    chip.innerHTML = `<button class="chipbtn">${av(name)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
+    chip.innerHTML = `<button class="chipbtn">${av(myColor)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
     chip.querySelector(".chipbtn").onclick = () => missing ? askName() : chip.querySelector(".menu").hidden ^= 1;
     chip.querySelector(".menu button").onclick = () => auth.signOut();
   } else {
@@ -461,6 +464,8 @@ function start(callback) {
     me = u; profile = null; if (stop) stop();
     authBox(); onUser();
     loadError = "";
+    if (colorStop) colorStop(); colorStop = null; myColor = undefined;
+    if (u) colorStop = db.doc("profiles/" + u.uid).onSnapshot(d => { myColor = d.data()?.color; authBox(); }, () => {});
     if (u) stop = db.doc("users/" + u.uid).onSnapshot({ includeMetadataChanges: true }, d => {
       profile = d.data() || null; missing = !d.exists && !d.metadata.fromCache;
       if (profile?.status === "banned") { alert("This account has been shut down."); return auth.signOut(); }
@@ -474,24 +479,27 @@ function start(callback) {
 </script>
 <script>
 const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
-const NOPIC = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e4e0ea"/><circle cx="50" cy="39" r="18" fill="#a8a0b8"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z" fill="#a8a0b8"/></svg>');
 const qs = new URLSearchParams(location.search), valid = v => /^[A-Za-z0-9]+$/.test(v || "") ? v : "";
 const viewId = valid(qs.get("u")), chatId = valid(qs.get("chat"));
-let claims = [], cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "";
+let wins = [], payouts = [], paypal = "", ppDraft = null, cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "";
 
-const pic = () => `<img class="pfp" src="${NOPIC}" alt="No profile photo">`;
+const pic = id => `<img class="pfp" src="${nopic(cards[id]?.color)}" alt="Profile picture">`;
+const money = c => "$" + (c / 100).toFixed(2), MIN = 100;
+const total = list => list.reduce((n, w) => n + w.cents, 0);
 const nameOf = id => cards[id] ? esc(cards[id].name) + (cards[id].verified ? badge : "") : "Deleted player";
 const fail = e => { problem = e.code || e.message; draw(); };
 const room = other => [me.uid, other].sort().join("_");
-const person = id => `<a class="item" href="profile.html?u=${id}"><img src="${NOPIC}" alt=""><div><b>${nameOf(id)}</b><small>View profile</small></div></a>`;
+const person = id => `<a class="item" href="profile.html?u=${id}"><img src="${nopic(cards[id]?.color)}" alt=""><div><b>${nameOf(id)}</b><small>View profile</small></div></a>`;
 
 function watchPrivate() {
   if ((me?.uid || null) === privateUid) return;
-  stops.forEach(f => f()); stops = []; chats = []; messages = []; blocked = false; privateUid = me?.uid || null;
+  stops.forEach(f => f()); stops = []; chats = []; messages = []; blocked = false; payouts = []; paypal = ""; ppDraft = null; privateUid = me?.uid || null;
   if (!me) return;
   stops.push(db.collection("chats").where("members", "array-contains", me.uid).onSnapshot(q => {
     chats = q.docs.map(d => d.data({ serverTimestamps: "estimate" })).sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)); markRead(); draw();
   }, fail));
+  stops.push(db.collection("payouts").where("uid", "==", me.uid).onSnapshot(q => { payouts = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, fail));
+  stops.push(db.doc("wallets/" + me.uid).onSnapshot(d => { paypal = d.data()?.paypal || ""; draw(); }, fail));
   const other = chatId || viewId;
   if (other && other !== me.uid) stops.push(db.doc(`blocks/${me.uid}_${other}`).onSnapshot(d => { blocked = d.exists; draw(); }, fail));
   if (chatId && chatId !== me.uid) stops.push(db.collection(`chats/${room(chatId)}/messages`).orderBy("at").onSnapshot(q => { messages = q.docs.map(d => d.data()); draw(); }, fail));
@@ -510,7 +518,7 @@ document.addEventListener("visibilitychange", () => markRead());
 function inbox(c) {
   const other = c.members.find(m => m !== me.uid), mine = c.from === me.uid, fresh = unread(c);
   const state = fresh ? '<span class="dot" aria-label="Unread"></span>' : `<span class="state">${!mine ? "Read" : ms(c.read?.[other]) >= ms(c.at) ? "Seen" : "Sent"}</span>`;
-  return `<a class="item${fresh ? " unread" : ""}" href="profile.html?chat=${other}"><img src="${NOPIC}" alt=""><div><b>${nameOf(other)}</b><small>${esc((mine ? "You: " : "") + c.last)}</small></div>${state}</a>`;
+  return `<a class="item${fresh ? " unread" : ""}" href="profile.html?chat=${other}"><img src="${nopic(cards[other]?.color)}" alt=""><div><b>${nameOf(other)}</b><small>${esc((mine ? "You: " : "") + c.last)}</small></div>${state}</a>`;
 }
 
 function draw() {
@@ -527,29 +535,37 @@ function draw() {
   if (card.status === "banned") return v.innerHTML = `<section><p>This account has been shut down.</p></section>`;
   const held = card.status === "suspended";
   const fans = follows.filter(f => f.to === id), following = follows.filter(f => f.from === id);
-  const mine = claims.filter(c => c.name.toLowerCase() === card.name.toLowerCase());
+  const mine = wins.filter(w => w.uid === id);
   const isFan = me && fans.some(f => f.from === me.uid);
   const joined = card.joined ? card.joined.toDate().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "not recorded yet";
-  let html = `<section class="card"><div class="cover"></div><div class="who">${pic()}<h2>${nameOf(id)}</h2><p class="muted">Joined ${joined}</p>
+  let html = `<section class="card"><div class="cover" style="background:${COLORS[card.color] || COLORS.purple}"></div><div class="who">${pic(id)}<h2>${nameOf(id)}</h2><p class="muted">Joined ${joined}</p>
     <div class="stats"><button data-list="followers" aria-expanded="${openList === "followers"}"><b>${fans.length}</b>Followers</button><button data-list="following" aria-expanded="${openList === "following"}"><b>${following.length}</b>Following</button><div><b>${mine.length}</b>Claims</div></div>
+    ${own ? `<p class="muted">Profile colour</p><div class="row">${Object.entries(COLORS).map(([k, v]) => `<button class="swatch" data-color="${k}" aria-label="${k}" aria-pressed="${(card.color || "purple") === k}" style="background:${v}"></button>`).join("")}</div>` : ""}
     ${own ? "" : `<div class="row"><button data-follow class="${isFan ? "alt" : ""}">${isFan ? "Unfollow" : "Follow"}</button><button data-message>Message</button>${me ? `<button class="alt" data-block>${blocked ? "Unblock" : "Block"}</button>` : ""}</div>`}</div></section>`;
   if (openList) {
     const ids = (openList === "followers" ? fans.map(f => f.from) : following.map(f => f.to)).filter(i => cards[i] && cards[i].status !== "banned");
     html += `<section><h3>${openList === "followers" ? "Followers" : "Following"}</h3><div class="list">${ids.map(i => person(i)).join("") || "<p>Nobody yet.</p>"}</div></section>`;
   }
   if (own && profile) {
-    const stop = profile.status !== "safe", bal = stop ? 0 : Math.max(0, mine.length * 0.1 - (profile.paid || 0));
+    const stop = profile.status !== "safe", bal = stop ? 0 : total(mine.filter(w => !w.payout));
+    const now = new Date(), used = payouts.filter(p => p.id.startsWith(`${me.uid}_${now.getUTCFullYear()}_${now.getUTCMonth() + 1}_`)).length;
+    const why = stop ? "Withdrawals are paused on your account." : used >= 2 ? "You have used both requests for this month." : bal < MIN ? `Reach ${money(MIN)} to request.` : !paypal ? "Add your PayPal email below first." : "";
     html += `<section><h3>Wallet (only you see this)</h3>Account status: <span class="pill ${stop ? "bad" : "good"}">${esc(profile.status)}</span>
-      <p><b class="money balance">$${bal.toFixed(2)}</b></p><div class="bar"><i style="width:${Math.min(100, bal * 100)}%"></i></div><p>$1.00 minimum withdrawal</p></section>`;
+      <p><b class="money balance">${money(bal)}</b></p><div class="bar"><i style="width:${Math.min(100, bal * 100 / MIN)}%"></i></div><p>${money(MIN)} minimum withdrawal</p>
+      <button data-withdraw ${why ? "disabled" : ""}>Request withdrawal</button><p class="muted">${why || used + " of 2 requests used this month."}</p>
+      <h3>Payout method: PayPal</h3><form id="pp" class="write"><input id="ppmail" type="email" placeholder="Your PayPal email" value="${esc(ppDraft ?? paypal)}" required><button>Save</button></form>
+      <p class="muted">${paypal ? "Saved: " + esc(paypal) : "No PayPal email saved."}</p><p>Verified payouts are paid on the 21st to 25th of every month.</p>
+      ${[...payouts].sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)).map(p => `<div class="item"><div><b>${money(p.status === "rejected" ? 0 : p.cents || total(mine.filter(w => w.payout === p.id)))}</b><small>${p.at ? p.at.toDate().toLocaleDateString("en-GB") : "sending"} to ${esc(p.paypal)}</small></div><span class="pill ${p.status === "rejected" ? "bad" : p.status === "pending" ? "" : "good"}">${esc(p.status)}</span></div>`).join("")}</section>`;
   }
-  html += `<section><h3>Claimed challenges</h3>${mine.map(c => `<div class="item"><div><b>${titles[c.id]}</b></div><span class="pill ${held ? "bad" : "good"}">${held ? "Paused" : "$0.10"}</span></div>`).join("") || "<p>No claims yet.</p>"}</section>`;
+  const tagOf = w => { const p = payouts.find(p => p.id === w.payout); return held ? "Paused" : !own || !w.payout ? money(w.cents) : p?.status === "paid" ? "Paid" : "Requested"; };
+  html += `<section><h3>Claimed challenges</h3>${mine.map(w => `<div class="item"><div><b>${titles[w.ch]}</b><small>${w.at ? w.at.toDate().toLocaleDateString("en-GB") : ""}</small></div><span class="pill ${held ? "bad" : "good"}">${tagOf(w)}</span></div>`).join("") || "<p>No claims yet.</p>"}</section>`;
   if (own) html += `<section><h3>Messages${chats.some(unread) ? ` (${chats.filter(unread).length} unread)` : ""}</h3>${chats.map(inbox).join("") || "<p>No messages yet.</p>"}</section>
     <section><h3>Find players</h3><input id="find" placeholder="Search by name"><div id="found" class="list"></div></section>`;
   else if (me) html += `<p><a href="profile.html"><b>← My profile</b></a></p>`;
-  const typing = document.activeElement?.id === "find";
+  const typing = document.activeElement?.id;
   const scroll = $("#found")?.scrollTop || 0;
   v.innerHTML = html;
-  if (own) { const f = $("#find"); f.value = search; f.oninput = () => { search = f.value; found(); }; if (typing) f.focus(); found(); $("#found").scrollTop = scroll; }
+  if (own) { const f = $("#find"); f.value = search; f.oninput = () => { search = f.value; found(); }; const pp = $("#ppmail"); if (pp) pp.oninput = () => ppDraft = pp.value; if (typing === "find") f.focus(); if (typing === "ppmail") $("#ppmail")?.focus(); found(); $("#found").scrollTop = scroll; }
 }
 
 function found() {
@@ -559,8 +575,9 @@ function found() {
 
 function drawChat(v) {
   if (!me || chatId === me.uid) return v.innerHTML = me ? "" : "<p>Log in to read your messages.</p>";
-  if (!$("#thread")) v.innerHTML = `<section><div class="item"><a href="profile.html"><b>←</b></a><img src="${NOPIC}" alt=""><div><a id="peer" href="profile.html?u=${chatId}"></a></div></div>
+  if (!$("#thread")) v.innerHTML = `<section><div class="item"><a href="profile.html"><b>←</b></a><img id="peerpic" alt=""><div><a id="peer" href="profile.html?u=${chatId}"></a></div></div>
     <div class="thread" id="thread"></div><form class="write" id="send"><input id="text" maxlength="500" placeholder="Message" autocomplete="off"><button>Send</button></form></section>`;
+  $("#peerpic").src = nopic(cards[chatId]?.color);
   $("#peer").innerHTML = `<b>${nameOf(chatId)}</b>`;
   const t = $("#thread");
   t.innerHTML = messages.map(m => `<div class="msg${m.from === me.uid ? " me" : ""}">${esc(m.text)}<small>${m.at ? m.at.toDate().toLocaleString() : "sending"}</small></div>`).join("") || "<p>Say hello</p>";
@@ -581,6 +598,8 @@ function allowed() {
 $("#view").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
+  if (b.dataset.color) return db.doc("profiles/" + me.uid).set({ color: b.dataset.color }, { merge: true }).catch(err => alert("Not saved: " + err.code));
+  if (b.hasAttribute("data-withdraw")) return withdraw(b);
   if (b.dataset.list) { openList = openList === b.dataset.list ? "" : b.dataset.list; return draw(); }
   const oops = err => alert("That didn't work: " + err.code);
   if (b.hasAttribute("data-follow") && allowed()) {
@@ -594,8 +613,27 @@ $("#view").addEventListener("click", e => {
   }
 });
 
+async function withdraw(btn) {
+  if (!allowed()) return;
+  const open = wins.filter(w => w.uid === me.uid && !w.payout), now = new Date();
+  const prefix = `${me.uid}_${now.getUTCFullYear()}_${now.getUTCMonth() + 1}_`;
+  const n = [1, 2].find(n => !payouts.some(p => p.id === prefix + n));
+  if (!n || !paypal || total(open) < MIN) return;
+  if (!confirm(`Request ${money(total(open))} to ${paypal}?`)) return;
+  btn.disabled = true;
+  const b = db.batch(), id = prefix + n;
+  b.set(db.doc("payouts/" + id), { uid: me.uid, name: profile.name, paypal, status: "pending", at: firebase.firestore.FieldValue.serverTimestamp() });
+  open.forEach(w => b.update(db.doc("wins/" + w.id), { payout: id }));
+  await b.commit().catch(err => alert("Request not sent: " + err.code));
+}
+
 $("#view").addEventListener("submit", async e => {
   e.preventDefault();
+  if (e.target.id === "pp") {
+    const mail = $("#ppmail").value.trim();
+    if (!allowed()) return;
+    return db.doc("wallets/" + me.uid).set({ paypal: mail }).then(() => { ppDraft = null; alert("PayPal email saved."); }).catch(err => alert("Not saved: " + err.code));
+  }
   const input = $("#text"), text = input.value.trim();
   if (!text || !allowed()) return;
   input.value = "";
@@ -607,7 +645,7 @@ $("#view").addEventListener("submit", async e => {
 
 start(draw);
 if (ready) {
-  db.collection("claims").onSnapshot(q => { claims = q.docs.map(d => ({ id: d.id, name: (d.data().name || "").trim() })); draw(); }, fail);
+  db.collection("wins").onSnapshot(q => { wins = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, fail);
   db.collection("profiles").onSnapshot(q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); draw(); }, fail);
   db.collection("follows").onSnapshot(q => { follows = q.docs.map(d => d.data()); draw(); }, fail);
 }
