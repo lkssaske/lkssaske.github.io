@@ -339,7 +339,7 @@ main section.wallet{padding:0;overflow:hidden}.bal{padding:16px;color:#fff;backg
 .bal strong{display:block;font-size:30px;font-weight:800;margin:6px 0}.bal span{font-size:12px;opacity:.85}.bal .pill{opacity:1}
 .meter{height:6px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden;margin-bottom:6px}.meter i{display:block;height:100%;background:#4ade80}
 .wbody{padding:16px}.wrow{display:flex;justify-content:space-between;align-items:center;gap:10px}main .wide{width:100%;margin:0;min-height:42px}
-.hint{font-size:12px;color:var(--muted);margin:6px 0 12px}.method{border:1px solid var(--border);border-radius:12px;padding:12px}.pp{height:22px;max-width:100px;object-fit:contain}.method form{margin-top:10px}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 12px}.method{border:1px solid var(--border);border-radius:12px;padding:12px}.pp{width:140px;height:44px;object-fit:cover}.method form{margin-top:10px}
 .cover{height:96px}.pfp{width:84px;height:84px;margin-top:-42px;border-width:4px}.stats b{font:800 16px Inter,sans-serif!important}.stats div,main .stats button{font-size:12px;padding:8px}main .swatch{width:28px;height:28px;min-height:28px}
 .item img{width:36px;height:36px}
 .picker2{margin-top:12px}main .picker2 .current{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:8px 14px;background:#fff;color:var(--text);border:1px solid var(--border);text-transform:capitalize}
@@ -514,7 +514,7 @@ function start(callback) {
 const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
 const qs = new URLSearchParams(location.search), valid = v => /^[A-Za-z0-9]+$/.test(v || "") ? v : "";
 const viewId = valid(qs.get("u")), chatId = valid(qs.get("chat"));
-let wins = [], payouts = [], paypal = "", ppDraft = null, cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "", openColors = false;
+let wins = [], payouts = [], paypal = "", seen = 0, ppDraft = null, cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "", openColors = false;
 
 const pic = id => `<img class="pfp" src="${nopic(cards[id]?.color)}" alt="Profile picture">`;
 const money = c => "$" + (c / 100).toFixed(2), MIN = 100;
@@ -526,16 +526,16 @@ const person = id => `<a class="item" href="profile.html?u=${id}"><img src="${no
 
 function watchPrivate() {
   if ((me?.uid || null) === privateUid) return;
-  stops.forEach(f => f()); stops = []; chats = []; messages = []; blocked = false; payouts = []; paypal = ""; ppDraft = null; privateUid = me?.uid || null;
+  stops.forEach(f => f()); stops = []; chats = []; messages = []; blocked = false; payouts = []; paypal = ""; seen = 0; ppDraft = null; privateUid = me?.uid || null;
   if (!me) return;
   stops.push(db.collection("chats").where("members", "array-contains", me.uid).onSnapshot(q => {
     chats = q.docs.map(d => d.data({ serverTimestamps: "estimate" })).sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)); markRead(); draw();
   }, fail));
   stops.push(db.collection("payouts").where("uid", "==", me.uid).onSnapshot(q => { payouts = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, fail));
-  stops.push(db.doc("wallets/" + me.uid).onSnapshot(d => { paypal = d.data()?.paypal || ""; draw(); }, fail));
-  const other = chatId || viewId;
+  stops.push(db.doc("wallets/" + me.uid).onSnapshot(d => { paypal = d.data()?.paypal || ""; seen = d.data({ serverTimestamps: "estimate" })?.seen?.toMillis() || 0; draw(); }, fail));
+  const other = chatId === "system" ? "" : chatId || viewId;
   if (other && other !== me.uid) stops.push(db.doc(`blocks/${me.uid}_${other}`).onSnapshot(d => { blocked = d.exists; draw(); }, fail));
-  if (chatId && chatId !== me.uid) stops.push(db.collection(`chats/${room(chatId)}/messages`).orderBy("at").onSnapshot(q => { messages = q.docs.map(d => d.data()); draw(); }, fail));
+  if (other && chatId && chatId !== me.uid) stops.push(db.collection(`chats/${room(chatId)}/messages`).orderBy("at").onSnapshot(q => { messages = q.docs.map(d => d.data()); draw(); }, fail));
 }
 
 const ms = t => t?.toMillis ? t.toMillis() : 0;
@@ -548,6 +548,35 @@ function markRead() {   // only while this chat is open and on screen
   db.doc("chats/" + room(chatId)).set({ read: { [me.uid]: firebase.firestore.FieldValue.serverTimestamp() } }, { merge: true }).catch(() => { marked = 0; });
 }
 document.addEventListener("visibilitychange", () => markRead());
+function notices() {
+  const out = [];
+  payouts.forEach(p => {
+    const sum = money(p.cents || total(wins.filter(w => w.payout === p.id))), add = (t, text) => out.push({ at: ms(t), text });
+    add(p.at, `We have received your withdrawal request of ${sum}. It is being processed.`);
+    if (p.verifiedAt) add(p.verifiedAt, `Your request of ${sum} has been verified for payout. It will be delivered on the payout dates, 21st to 25th of the month.`);
+    if (p.status === "paid") add(p.paidAt, `Your payout of ${sum} has been sent to ${p.paypal}. Please check your PayPal account to confirm.`);
+    if (p.status === "rejected") add(p.rejectedAt, `Your withdrawal request of ${sum} was rejected. The money is back in your balance.`);
+  });
+  return out.sort((a, b) => a.at - b.at);
+}
+const newNotices = () => notices().filter(n => n.at > seen).length;
+function officialRow() {
+  const last = notices().pop();
+  if (!last) return "";
+  const fresh = newNotices();
+  return `<a class="item${fresh ? " unread" : ""}" href="profile.html?chat=system"><img src="${nopic("black")}" alt=""><div><b>LKS SASKE${badge}</b><small>${esc(last.text)}</small></div>${fresh ? '<span class="dot" aria-label="Unread"></span>' : '<span class="state">Read</span>'}</a>`;
+}
+let marking = false;
+function drawOfficial(v) {
+  const list = notices();
+  v.innerHTML = `<section><div class="item"><a href="profile.html"><b>←</b></a><img src="${nopic("black")}" alt=""><div><b>LKS SASKE${badge}</b><small>Automatic payout messages</small></div></div>
+    <div class="thread" id="thread">${list.map(n => `<div class="msg">${esc(n.text)}<small>${n.at ? new Date(n.at).toLocaleString() : "now"}</small></div>`).join("") || "<p>No messages yet.</p>"}</div></section>`;
+  $("#thread").scrollTop = $("#thread").scrollHeight;
+  if (paypal && !marking && newNotices()) {
+    marking = true;
+    db.doc("wallets/" + me.uid).set({ seen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}).then(() => marking = false);
+  }
+}
 function inbox(c) {
   const other = c.members.find(m => m !== me.uid), mine = c.from === me.uid, fresh = unread(c);
   const state = fresh ? '<span class="dot" aria-label="Unread"></span>' : `<span class="state">${!mine ? "Read" : ms(c.read?.[other]) >= ms(c.at) ? "Seen" : "Sent"}</span>`;
@@ -560,6 +589,7 @@ function draw() {
   const v = $("#view");
   if (problem) return v.innerHTML = `<section><p>Could not load (${esc(problem)}). Check that the new Firestore rules are published.</p></section>`;
   if (!cards) return v.innerHTML = "<p>Loading...</p>";
+  if (chatId === "system") return me ? drawOfficial(v) : v.innerHTML = "<p>Log in to read your messages.</p>";
   if (chatId) return drawChat(v);
   const id = viewId || me?.uid;
   if (!id) return v.innerHTML = "";
@@ -574,7 +604,7 @@ function draw() {
   let html = `<section class="card"><div class="cover" style="background:${paint(card.color)}"></div><div class="who">${pic(id)}<h2>${nameOf(id)}</h2><p class="muted">Joined ${joined}</p>
     <div class="stats"><button data-list="followers" aria-expanded="${openList === "followers"}"><b>${fans.length}</b>Followers</button><button data-list="following" aria-expanded="${openList === "following"}"><b>${following.length}</b>Following</button><div><b>${mine.length}</b>Claims</div></div>
     ${own ? colorPicker(COLORS[card.color] ? card.color : "purple") : ""}
-    ${own ? "" : `<div class="row"><button data-follow class="${isFan ? "alt" : ""}">${isFan ? "Unfollow" : "Follow"}</button><button data-message>Message</button>${me ? `<button class="alt" data-block>${blocked ? "Unblock" : "Block"}</button>` : ""}</div>`}</div></section>`;
+    ${own ? "" : `<div class="row"><button data-follow class="${isFan ? "alt" : ""}">${isFan ? "Unfollow" : "Follow"}</button><button data-message>Message</button>${me && !card.admin ? `<button class="alt" data-block>${blocked ? "Unblock" : "Block"}</button>` : ""}</div>`}</div></section>`;
   if (openList) {
     const ids = (openList === "followers" ? fans.map(f => f.from) : following.map(f => f.to)).filter(i => cards[i] && cards[i].status !== "banned");
     html += `<section><h3>${openList === "followers" ? "Followers" : "Following"}</h3><div class="list">${ids.map(i => person(i)).join("") || "<p>Nobody yet.</p>"}</div></section>`;
@@ -593,7 +623,7 @@ function draw() {
   }
   const tagOf = w => { const p = payouts.find(p => p.id === w.payout); return held ? "Paused" : !own || !w.payout ? money(w.cents) : p?.status === "paid" ? "Paid" : "Requested"; };
   html += `<section><h3>Claimed challenges</h3>${mine.map(w => `<div class="item"><div><b>${titles[w.ch]}</b><small>${w.at ? w.at.toDate().toLocaleDateString("en-GB") : ""}</small></div><span class="pill ${held ? "bad" : "good"}">${tagOf(w)}</span></div>`).join("") || "<p>No claims yet.</p>"}</section>`;
-  if (own) html += `<section><h3>Messages${chats.some(unread) ? ` (${chats.filter(unread).length} unread)` : ""}</h3>${chats.map(inbox).join("") || "<p>No messages yet.</p>"}</section>
+  if (own) html += `<section><h3>Messages${chats.filter(unread).length + newNotices() ? ` (${chats.filter(unread).length + newNotices()} unread)` : ""}</h3>${officialRow() + chats.map(inbox).join("") || "<p>No messages yet.</p>"}</section>
     <section><h3>Find players</h3><input id="find" placeholder="Search by name"><div id="found" class="list"></div></section>`;
   else if (me) html += `<p><a href="profile.html"><b>← My profile</b></a></p>`;
   const typing = document.activeElement?.id;
@@ -671,7 +701,7 @@ $("#view").addEventListener("submit", async e => {
   if (e.target.id === "pp") {
     const mail = $("#ppmail").value.trim();
     if (!allowed()) return;
-    return db.doc("wallets/" + me.uid).set({ paypal: mail }).then(() => { ppDraft = null; alert("PayPal email saved."); }).catch(err => alert("Not saved: " + err.code));
+    return db.doc("wallets/" + me.uid).set({ paypal: mail }, { merge: true }).then(() => { ppDraft = null; alert("PayPal email saved."); }).catch(err => alert("Not saved: " + err.code));
   }
   const input = $("#text"), text = input.value.trim();
   if (!text || !allowed()) return;
