@@ -1890,6 +1890,39 @@
     .sponsor-ad img{width:100%;height:100%;object-fit:cover;display:block}
       .card-date { font-size: .78rem; color: #8b8197; margin-top: 6px; font-weight: 600; }
   </style>
+<style>
+/* accounts, player search, likes and comments */
+#finder,#auth{font:14px/1.5 Inter,system-ui,sans-serif;color:#17102a;background:#fff;border:1px solid rgba(91,33,182,.13);border-radius:14px;padding:14px;margin:0 0 16px;box-shadow:0 10px 28px rgba(76,29,149,.10);overflow-wrap:anywhere}
+#finder{position:relative;z-index:5}#auth[hidden]{display:none}.social a{color:inherit;text-decoration:none}
+#pfind,.social input{width:100%;font:inherit;padding:10px 14px;border:1px solid rgba(124,58,237,.28);border-radius:99px;background:#fff;color:#17102a}
+#pfound{max-height:300px;overflow-y:auto}#pfound[hidden]{display:none}.pl{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(91,33,182,.13);color:#17102a;text-decoration:none}.pl small{display:block;color:#6f6682}
+.social button{font:600 13px Inter,system-ui,sans-serif;border:0;border-radius:99px;padding:8px 14px;cursor:pointer;background:#6d28d9;color:#fff}
+.social .actions{display:flex;gap:8px;margin:8px 0}.social .actions button{flex:1;background:#f6f2ff;color:#4c1d95}.social button.mini{background:#f6f2ff;color:#4c1d95;padding:3px 12px;font-size:12px;margin-left:8px}
+.social .actions button.on,.social button.mini.on{background:#fde7f1;color:#be185d}
+.cm{display:flex;gap:10px;padding:8px 0}.cm.reply{margin-left:42px}.bubble{background:#f6f2ff;border-radius:4px 14px 14px 14px;padding:8px 14px;margin-bottom:4px}.cm.gold .bubble{background:#fef3c7;border:1px solid #f59e0b}
+.write{display:flex;gap:8px;align-items:center}.write input{flex:1;min-width:0}
+.av{width:32px;height:32px;border-radius:50%;flex:none}.vb{display:inline;width:1.05em;height:1.05em;vertical-align:-.15em;margin-left:4px}
+.on-dot{display:inline-block;width:10px;height:10px;margin-left:6px;border-radius:50%;background:#22c55e}.on-dot[hidden]{display:none}
+.adm{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;background:#fef3c7;color:#92400e}
+/* likes and comments under each article card */
+.post{display:flex;flex-direction:column;min-width:0}.post>a{flex:1 0 auto}.mini-list .post>a{flex:none}
+.mini-list,.featured-grid,.articles-grid{align-items:start}
+.social{font:14px/1.5 Inter,system-ui,sans-serif;color:#17102a;padding:0 4px;overflow-wrap:anywhere}
+.social .actions button{padding:7px 10px}.social .cm.reply{margin-left:28px}
+#acct{position:relative;margin-left:auto;margin-right:8px}
+.chipbtn{display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 12px 4px 5px;border:1px solid rgba(91,33,182,.13);border-radius:99px;background:#fff;color:#17102a;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
+.chipbtn.in{padding:4px 18px;background:#6d28d9;color:#fff}.chipbtn span:last-child{max-width:90px;overflow:hidden;text-overflow:ellipsis}.chipbtn .av{width:28px;height:28px}
+.menu{position:absolute;right:0;top:46px;min-width:150px;background:#fff;border:1px solid rgba(91,33,182,.13);border-radius:12px;box-shadow:0 10px 28px rgba(76,29,149,.18);padding:6px;z-index:10}
+.menu[hidden]{display:none}.menu a,.menu button{display:block;width:100%;text-align:left;padding:10px;border:0;background:none;color:#17102a;text-decoration:none;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+#dlg{margin:auto;width:min(92vw,380px);padding:26px 22px;border:0;border-radius:20px;color:var(--text);box-shadow:0 30px 80px rgba(23,16,42,.35);font-family:Rajdhani,sans-serif}
+#dlg::backdrop{background:rgba(23,16,42,.6)}#dlg h2{font:900 1.15rem Orbitron,sans-serif;margin-bottom:16px;padding-right:30px}
+#dlg label{display:block;font-weight:700;margin-bottom:10px}#dlg input{display:block;width:100%;margin-top:4px;padding:12px;font:inherit;border:1px solid #cbb8ee;border-radius:10px}
+#dlg button{border:0;background:none;font:700 1rem Rajdhani,sans-serif}#dlg .x{position:absolute;right:16px;top:20px}
+#dlg .tabs{display:flex;background:#f1e8ff;border-radius:12px;padding:4px;margin-bottom:16px}#dlg .tabs button{flex:1;padding:8px;border-radius:9px}#dlg .tabs .on{background:#fff;color:#5b21b6}
+#dlg .go{width:100%;padding:13px;margin-top:6px;border-radius:12px;background:#6d28d9;color:#fff}#dlg .link{display:block;margin:14px auto 0;color:#6d28d9}
+#dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
+#dlg{font-family:Inter,system-ui,sans-serif}#dlg button{cursor:pointer}
+</style>
 </head>
 
 <body>
@@ -1939,6 +1972,9 @@
   <!-- ===== MAIN ===== -->
   <main>
     <div class="container">
+
+      <section id="finder"><input id="pfind" type="search" placeholder="Search players" aria-label="Search players" autocomplete="off"><div id="pfound" hidden></div></section>
+      <div id="auth" hidden></div>
 
       <!-- HERO -->
       <section class="hero">
@@ -2772,5 +2808,308 @@
     })();
   </script>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+(() => {   // wrapped so names don't clash with the homepage script
+
+// ===== PASTE YOUR FIREBASE CONFIG HERE =====
+const firebaseConfig = { apiKey: "AIzaSyAZB-CkeTvNkiFCLAAZvx3fcnin12LmdiA", authDomain: "lks-saske.firebaseapp.com", projectId: "lks-saske", storageBucket: "lks-saske.firebasestorage.app", messagingSenderId: "813412754922", appId: "1:813412754922:web:9566aa67c77e27c2c77e93" };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const ready = firebaseConfig.apiKey !== "PASTE";
+let loadError = "", missing = false, signingUp = false, auth, db, me = null, profile = null, onUser = () => {}, stop;
+
+document.head.insertAdjacentHTML("beforeend", '<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">');
+$("#hamburger").insertAdjacentHTML("beforebegin", '<div id="acct"></div>');
+document.body.insertAdjacentHTML("beforeend", '<dialog id="dlg"></dialog>');
+const msg = t => { const m = $("#msg"); if (m) m.textContent = t; };
+const nice = e => ({
+  "auth/email-already-in-use": "That email already has an account.",
+  "auth/weak-password": "Use at least 6 characters for the password.",
+  "auth/invalid-credential": "Wrong email or password.",
+  "auth/wrong-password": "Wrong password.",
+  "auth/user-not-found": "Account does not exist.",
+  "auth/invalid-login-credentials": "Wrong email or password.",
+  "auth/invalid-email": "Check the email address.",
+  "auth/popup-blocked": "Allow pop-ups for this site, then try again.",
+  "auth/unauthorized-domain": "This website is not in Firebase Authorized domains yet."
+}[e.code] || (/INVALID_LOGIN_CREDENTIALS/.test(e.message) ? "Wrong email or password." : e.message));
+
+const badge = '<svg class="vb" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="#1d9bf0" d="M12 1l2.6 2.2 3.4-.3 1 3.3 2.900 1.8-1.3 3.2 1.3 3.2-2.900 1.8-1 3.3-3.400-.3L12 22.8l-2.600-2.3-3.400.3-1-3.300-2.900-1.800 1.3-3.200-1.3-3.200 2.900-1.800 1-3.300 3.400.3z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.500 12.3l3 3 6-6.300"/></svg>';
+let synced = "";
+async function syncPublic(u, p) {   // public card: name + join date (no email, no money)
+  if (synced === u.uid) return;
+  synced = u.uid;
+  try {
+    const ref = db.doc("profiles/" + u.uid), s = await ref.get();
+    if (!s.data()?.joined) await ref.set({ name: p.name, joined: firebase.firestore.Timestamp.fromDate(new Date(u.metadata.creationTime)), ...(!s.exists && { verified: false }) }, { merge: true });
+    if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
+  } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
+}
+const COLORS = {   // one value = solid, several = gradient
+  purple: ["#6d28d9"], violet: ["#8b5cf6"], indigo: ["#4338ca"], navy: ["#172554"], blue: ["#1d4ed8"], sky: ["#0284c7"], cyan: ["#0891b2"], teal: ["#0f766e"],
+  green: ["#15803d"], lime: ["#65a30d"], olive: ["#4d5d1e"], yellow: ["#ca8a04"], orange: ["#ea580c"], red: ["#b91c1c"], maroon: ["#6b0f1a"], pink: ["#db2777"],
+  magenta: ["#a21caf"], brown: ["#78350f"], grey: ["#6b7280"], black: ["#111014"],
+  gold: ["#8a6410", "#f6d365", "#b8860b"], silver: ["#6b7280", "#e5e7eb", "#8b929c"], bronze: ["#6e3b17", "#d99a5b", "#8c4a1f"],
+  rainbow: ["#ef4444", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#8b5cf6"], sunset: ["#f97316", "#db2777", "#6d28d9"],
+  ocean: ["#06b6d4", "#1d4ed8", "#172554"], fire: ["#facc15", "#ea580c", "#991b1b"], forest: ["#84cc16", "#15803d", "#052e16"],
+  candy: ["#f472b6", "#c084fc", "#38bdf8"], galaxy: ["#0f0c29", "#5b21b6", "#db2777"]
+};
+const stopsOf = c => COLORS[c] || COLORS.purple;
+const paint = c => { const s = stopsOf(c); return s.length > 1 ? `linear-gradient(135deg,${s.join(",")})` : s[0]; };
+const nopic = c => {
+  const s = stopsOf(c), fill = s.length > 1 ? "url(#g)" : s[0];
+  const grad = s.length > 1 ? `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">${s.map((v, i) => `<stop offset="${i / (s.length - 1)}" stop-color="${v}"/>`).join("")}</linearGradient>` : "";
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${grad}<rect width="100" height="100" fill="${fill}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+};
+const av = c => `<img class="av" src="${nopic(c)}" alt="">`;
+let myColor, colorStop;
+function openAuth(signup) {
+  const d = $("#dlg");
+  d.innerHTML = `<button class="x" aria-label="Close">✕</button><h2>${signup ? "Create your account" : "Welcome back"}</h2>
+  <div class="tabs"><button data-t="0" class="${signup ? "" : "on"}">Log in</button><button data-t="1" class="${signup ? "on" : ""}">Sign up</button></div>
+  <button class="google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google</button><p class="or">or use email</p>
+  <form>${signup ? '<label>Name<input id="n" maxlength="20" autocomplete="username" required></label>' : ""}
+  <label>Email<input id="e" type="email" autocomplete="email" required></label>
+  <label>Password<input id="p" type="password" minlength="6" required></label>
+  <button class="go">${signup ? "Create account" : "Log in"}</button></form>
+  ${signup ? "" : '<button class="link" id="fg">Forgot password?</button>'}<p id="msg" role="status"></p>`;
+  const off = () => !ready && (msg("Accounts are not switched on yet."), true);
+  d.querySelector(".x").onclick = () => d.close();
+  d.querySelectorAll("[data-t]").forEach(b => b.onclick = () => openAuth(+b.dataset.t));
+  d.querySelector(".google").onclick = () => off() || auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => msg(nice(e)));
+  d.querySelector("form").onsubmit = ev => { ev.preventDefault(); if (off()) return;
+    signup ? signUp() : auth.signInWithEmailAndPassword($("#e").value, $("#p").value).catch(e => msg(nice(e))); };
+  if ($("#fg")) $("#fg").onclick = () => off() || auth.sendPasswordResetEmail($("#e").value)
+    .then(() => msg("If that email has an account, a reset link is on its way.")).catch(e => msg(nice(e)));
+  if (!d.open) d.showModal();
+}
+function askName() {
+  const d = $("#dlg");
+  d.innerHTML = `<h2>Choose your player name</h2><p>Signed in as ${esc(me.email)}</p><form><label>Name<input id="n" maxlength="20" required></label>
+  <button class="go">Save name</button></form><button class="link" id="lo">Log out</button><p id="msg" role="status"></p>`;
+  $("#lo").onclick = () => { d.close(); auth.signOut(); };
+  d.querySelector("form").onsubmit = async ev => {
+    ev.preventDefault();
+    const name = $("#n").value.trim().replace(/\s+/g, " "), key = name.toLowerCase();
+    if (!/^[^\/"\\]{3,20}$/.test(name)) return msg("Name must be 3-20 characters, without / \\ or double quotes.");
+    try {
+      const taken = await db.doc("names/" + key).get();
+      if (taken.exists && taken.data().uid !== me.uid) return msg("That name belongs to a different login. Log out and sign in the way you first created it.");
+      const b = db.batch();
+      if (!taken.exists) b.set(db.doc("names/" + key), { uid: me.uid });
+      b.set(db.doc("users/" + me.uid), { name, email: me.email, status: "safe", paid: 0 });
+      await b.commit();
+      d.close();
+    } catch (e) { msg("Could not save that name. Try another one."); }
+  };
+  if (!d.open) d.showModal();
+}
+function authBox() {
+  const chip = $("#acct"), box = $("#auth"), name = profile?.name;
+  if (me) {
+    if (profile || loadError) $("#dlg").close();
+    const limited = profile && profile.status !== "safe";
+    box.hidden = !loadError && !limited;
+    if (limited) box.innerHTML = `<b>Your account is ${esc(profile.status)}.</b> You can only message admins. <a href="profile.html?chat=system" style="color:#6d28d9;font-weight:700;text-decoration:underline">Appeal here</a>`;
+    if (loadError) box.textContent = "Could not load your profile (" + loadError + "). Refresh the page.";
+    chip.innerHTML = `<button class="chipbtn">${av(myColor)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
+    chip.querySelector(".chipbtn").onclick = () => missing ? askName() : chip.querySelector(".menu").hidden ^= 1;
+    chip.querySelector(".menu button").onclick = () => auth.signOut();
+  } else {
+    chip.innerHTML = '<button class="chipbtn in">Log in</button>';
+    chip.firstChild.onclick = () => openAuth();
+    box.hidden = !!$("section[data-ch]");
+    box.innerHTML = '<button>Log in or sign up</button>';
+    box.firstChild.onclick = () => openAuth();
+  }
+}
+
+async function signUp() {
+  signingUp = true;
+  try { await createAccount(); } finally { signingUp = false; }
+}
+async function createAccount() {
+  if (!ready) return msg("Accounts are not switched on yet.");
+  const name = $("#n").value.trim().replace(/\s+/g, " "), key = name.toLowerCase();
+  const email = $("#e").value.trim(), pass = $("#p").value;
+  if (!/^[^\/"\\]{3,20}$/.test(name)) return msg("Name must be 3-20 characters, without / \\ or double quotes.");
+  try {
+    if ((await db.doc("names/" + key).get()).exists) return msg("That name already exists, try another name.");
+    const { user } = await auth.createUserWithEmailAndPassword(email, pass);
+    const b = db.batch();
+    b.set(db.doc("names/" + key), { uid: user.uid });
+    b.set(db.doc("users/" + user.uid), { name, email: user.email, status: "safe", paid: 0 });
+    await b.commit().catch(async e => { await user.delete(); throw new Error("Could not create the account. Try another name."); });
+  } catch (e) { msg(nice(e)); }
+}
+
+// ===== active / last seen =====
+let presence = {}, skew = 0, pinged = 0;
+function ping() {
+  if (!db || !me || !profile || document.visibilityState === "hidden" || Date.now() - pinged < 60000) return;
+  pinged = Date.now();
+  db.doc("presence/" + me.uid).set({ at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => { pinged = 0; });
+}
+const seenAt = id => presence[id]?.at?.toMillis?.() || 0;
+const isActive = id => seenAt(id) > 0 && Date.now() + skew - seenAt(id) < 240000;
+function ago(id) {
+  if (isActive(id)) return "Active now";
+  if (!seenAt(id)) return "";
+  const min = Math.floor((Date.now() + skew - seenAt(id)) / 60000);
+  return "Last seen " + (min < 60 ? min + " min ago" : min < 1440 ? Math.floor(min / 60) + " h ago" : Math.floor(min / 1440) + " d ago");
+}
+const dot = id => `<i class="on-dot" data-dot="${id}" ${isActive(id) ? "" : "hidden"} title="Active now"></i>`;
+const seenLine = (id, other = "") => `<small data-seen="${id}" data-other="${other}">${ago(id) || other}</small>`;
+function paintPresence() {
+  document.querySelectorAll("[data-dot]").forEach(e => e.hidden = !isActive(e.dataset.dot));
+  document.querySelectorAll("[data-seen]").forEach(e => e.textContent = ago(e.dataset.seen) || e.dataset.other || "");
+}
+function watchPresence() {
+  db.collection("presence").onSnapshot(q => {
+    presence = Object.fromEntries(q.docs.map(d => [d.id, d.data({ serverTimestamps: "estimate" })]));
+    if (me && seenAt(me.uid) && Date.now() - pinged < 10000) skew = seenAt(me.uid) - pinged;
+    paintPresence();
+  }, () => {});
+}
+const rank = (cards, a, b) => (!!cards[b].admin - !!cards[a].admin) || (isActive(b) - isActive(a)) || cards[a].name.localeCompare(cards[b].name);   // admins first
+setInterval(() => { ping(); paintPresence(); }, 60000);
+document.addEventListener("visibilitychange", ping);
+
+function start(callback) {
+  onUser = callback || onUser;
+  if (!ready) return authBox();
+  firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth(); db = firebase.firestore();
+  auth.onAuthStateChanged(u => {   // login is remembered on this device
+    me = u; profile = null; pinged = 0; if (stop) stop();
+    authBox(); onUser();
+    loadError = "";
+    if (colorStop) colorStop(); colorStop = null; myColor = undefined;
+    if (u) colorStop = db.doc("profiles/" + u.uid).onSnapshot(d => { myColor = d.data()?.color; authBox(); }, () => {});
+    if (u) stop = db.doc("users/" + u.uid).onSnapshot({ includeMetadataChanges: true }, d => {
+      profile = d.data() || null; missing = !d.exists && !d.metadata.fromCache;
+      authBox(); onUser(); ping();
+      if (profile && !d.metadata.hasPendingWrites && !d.metadata.fromCache) syncPublic(u, profile);
+      if (missing && !signingUp && !($("#dlg").open && $("#lo"))) askName();
+    }, e => { loadError = e.code || e.message; authBox(); onUser(); });
+  });
+}
+
+
+let comments = [], likes = [], cards = {}, isAdmin = false, adminFor = null;
+const open_ = {}, replyTo = {};
+
+// every article card gets its own likes and comments, keyed by the page it links to
+const articleId = href => 100 + [...href].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 900000, 0);
+document.querySelectorAll(".featured-card, .article-card, .mini-card").forEach(card => {
+  const post = document.createElement("div"), box = document.createElement("section");
+  post.className = "post";
+  box.className = "social";
+  box.dataset.ch = articleId(card.getAttribute("href"));
+  card.replaceWith(post);
+  post.append(card, box);
+});
+function checkAdmin() {
+  if ((me?.uid || null) === adminFor) return;
+  adminFor = me?.uid || null; isAdmin = false;
+  if (me) db.doc("admins/" + me.uid).get().then(d => { isAdmin = d.exists; draw(); }).catch(() => {});
+}
+function row(c, reply) {
+  const liked = me && c.likes.includes(me.uid) ? " on" : "";
+  return `<div class="cm${reply ? " reply" : ""}${cards[c.uid]?.admin ? " gold" : ""}">${av(cards[c.uid]?.color)}<div><div class="bubble"><a href="profile.html?u=${esc(c.uid)}"><b>${esc(c.name)}</b></a>${cards[c.uid]?.verified ? badge : ""}<p>${esc(c.text)}</p></div>
+  <small>${c.time ? c.time.toDate().toLocaleString() : "now"}</small><button class="mini${liked}" data-like="${c.id}">Like ${c.likes.length}</button><button class="mini" data-reply="${c.id}">Reply</button>${isAdmin ? `<button class="mini" data-remove="${c.id}">Delete</button>` : ""}</div></div>`;
+}
+
+function draw() {
+  checkAdmin();
+  document.querySelectorAll("section[data-ch]").forEach(drawBox);
+}
+function drawBox(box) {
+  const ch = +box.dataset.ch, typed = box.querySelector("input")?.value || "", focused = box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+  const list = comments.filter(c => c.ch === ch), mine = likes.filter(l => l.ch === ch);
+  box.innerHTML = `<div class="actions"><button data-chlike class="${me && mine.some(l => l.uid === me.uid) ? " on" : ""}">Like <b>${mine.length}</b></button>
+    <button data-toggle aria-expanded="${!!open_[ch]}">Comments <b>${list.length}</b></button></div>` + (!open_[ch] ? "" :
+    (list.filter(c => !c.parent).map(c => row(c) + list.filter(r => r.parent === c.id).map(r => row(r, true)).join("")).join("") || "<p>No comments yet. Be the first.</p>")
+    + (replyTo[ch] ? `<p class="replying">Replying to <b>${esc(replyTo[ch].name)}</b> <button class="mini" data-cancel>Cancel</button></p>` : "")
+    + `<div class="write"><input maxlength="300" placeholder="Write a comment"><button data-post>Post</button></div>`);
+  if (open_[ch]) { const i = box.querySelector("input"); i.value = typed; if (focused) i.focus(); }
+}
+function allowed() {
+  if (profile?.status === "safe") return true;
+  if (!me) openAuth();
+  else if (profile) alert("Your account is " + profile.status + ", so it can't like or comment.");
+  else if (loadError) alert("Could not load your profile: " + loadError);
+  else if (missing) askName();
+  else alert("Your profile is still loading. Try again in a few seconds.");
+  return false;
+}
+
+async function post(section) {
+  const input = section.querySelector("input"), text = input.value.trim();
+  if (!allowed() || !text) return;
+  const d = new Date(), day = `${d.getUTCFullYear()}_${d.getUTCMonth() + 1}_${d.getUTCDate()}`;
+  const n = [1, 2, 3].find(n => !comments.some(c => c.id === `${me.uid}_${day}_${n}`));
+  if (!n) return alert("You've used your 3 comments for today.");
+  input.value = "";
+  const ch = +section.dataset.ch, parent = replyTo[ch]?.id;
+  delete replyTo[ch];
+  await db.doc(`comments/${me.uid}_${day}_${n}`).set({
+    uid: me.uid, name: profile.name, ch, n, text, likes: [], ...(parent && { parent }),
+    time: firebase.firestore.FieldValue.serverTimestamp()
+  }).catch(e => { input.value = text; alert("Comment not posted: " + e.message); });
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("section[data-ch] button");
+  if (!b) return;
+  const s = b.closest("section"), ch = +s.dataset.ch;
+  if (b.dataset.remove && confirm("Delete this comment and its replies?")) {
+    const batch = db.batch();
+    comments.filter(c => c.id === b.dataset.remove || c.parent === b.dataset.remove).forEach(c => batch.delete(db.doc("comments/" + c.id)));
+    batch.commit().catch(err => alert("Not deleted: " + err.code));
+  }
+  if (b.hasAttribute("data-toggle")) { open_[ch] = !open_[ch]; draw(); }
+  if (b.hasAttribute("data-post")) post(s);
+  if (b.hasAttribute("data-cancel")) { delete replyTo[ch]; draw(); }
+  if (b.dataset.reply && allowed()) {
+    const c = comments.find(c => c.id === b.dataset.reply);
+    replyTo[ch] = { id: c.parent || c.id, name: c.name };
+    draw(); s.querySelector("input").focus();
+  }
+  if (b.hasAttribute("data-chlike") && allowed()) {
+    const ref = db.doc(`likes/${ch}_${me.uid}`);
+    likes.some(l => l.ch === ch && l.uid === me.uid) ? ref.delete() : ref.set({ ch, uid: me.uid });
+  }
+  if (b.dataset.like && allowed()) {
+    const c = comments.find(c => c.id === b.dataset.like), F = firebase.firestore.FieldValue;
+    db.doc("comments/" + c.id).update({ likes: c.likes.includes(me.uid) ? F.arrayRemove(me.uid) : F.arrayUnion(me.uid) });
+  }
+});
+
+let finding = false;
+function drawFinder() {
+  const box = $("#pfound"), q = $("#pfind").value.trim().toLowerCase();
+  box.hidden = !finding;
+  if (!finding) return;
+  box.innerHTML = Object.keys(cards).filter(id => id !== me?.uid && cards[id].status !== "banned" && cards[id].name.toLowerCase().includes(q))
+    .sort((a, b) => rank(cards, a, b)).map(id => `<a class="pl" href="profile.html?u=${encodeURIComponent(id)}">${av(cards[id].color)}<div><b>${esc(cards[id].name)}</b>${cards[id].verified ? badge : ""}${cards[id].admin ? '<span class="pill adm">Admin</span>' : ""}${dot(id)}${seenLine(id)}</div></a>`).join("") || "<p>No players found.</p>";
+}
+$("#pfind").onfocus = $("#pfind").onclick = $("#pfind").oninput = () => { finding = true; drawFinder(); };
+document.addEventListener("click", e => { if (!e.target.closest("#finder")) { finding = false; drawFinder(); } });
+start(draw);
+draw();
+if (ready) {
+  const oops = () => {};
+  db.collection("profiles").onSnapshot(q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()]).filter(([, c]) => c.name)); draw(); drawFinder(); }, oops);
+  watchPresence();
+  db.collection("comments").orderBy("time").onSnapshot(q => { comments = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, oops);
+  db.collection("likes").onSnapshot(q => { likes = q.docs.map(d => d.data()); draw(); }, oops);
+}
+})();
+  </script>
 </body>
 </html>
