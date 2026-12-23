@@ -453,7 +453,10 @@ function draw() {
     <label>Status<select>${["safe", "suspended", "banned"].map(s => `<option ${s === u.status ? "selected" : ""}>${s}</option>`).join("")}</select></label>
     <label>Total already paid out (<b style="color:#15803d">$</b>)<input type="number" step="0.1" min="0" value="${+u.paid || 0}"></label>
     <button class="alt" data-copy>Copy name</button><button data-del>Delete account</button></section>`).join("");
-  }, () => { watching = null; $("#list").innerHTML = "<p>This account is not an admin.</p>"; });
+  }, err => {
+    watching = null;
+    $("#list").innerHTML = `<section><h2>Admin access blocked</h2><p>Error: <b>${esc(err.code)}</b></p><p>Signed in as ${esc(me.email)}</p><p>Your user ID:<br><b style="user-select:all">${esc(me.uid)}</b></p><button onclick="navigator.clipboard.writeText(me.uid);this.textContent='Copied'">Copy ID</button></section>`;
+  });
 }
 $("#list").addEventListener("change", e => {
   const id = e.target.closest("section").dataset.id;
