@@ -328,6 +328,25 @@ main h1{display:none}main section.card{padding:0;overflow:hidden}
 .item small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thread{height:52vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:12px 0}
 .msg{max-width:80%;align-self:flex-start;padding:8px 14px;border-radius:18px;background:#f1e8ff}.msg.me{align-self:flex-end;background:#6d28d9;color:#fff}.msg small{display:block;opacity:.7;font-size:.72rem}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+main,#dlg,#acct .chipbtn,.menu a,.menu button{font-family:Inter,system-ui,sans-serif!important}
+main{font-size:14px;line-height:1.5}main h1{font:800 20px/1.3 Inter,sans-serif;margin-bottom:12px}main h2{font:800 17px/1.3 Inter,sans-serif!important}
+main h3{font:700 13px/1.4 Inter,sans-serif;margin:12px 0 6px;color:var(--text)}main section h3:first-child{margin-top:0}
+main .box,main section{padding:16px;margin-bottom:12px;border-radius:14px}main button,.chipbtn{font-size:13px;font-weight:600}main button{min-height:36px;padding:6px 14px}
+main input,main select{font-size:14px;padding:9px 12px}main small{font-size:12px}.pill{font-size:12px;padding:2px 10px;font-weight:600}
+main button.mini{font-size:12px;min-height:26px}.nav-logo{font-size:15px}.navbar{height:60px}:root{--nav-h:60px}.chipbtn .av{width:28px;height:28px}
+main section.wallet{padding:0;overflow:hidden}.bal{padding:16px;color:#fff;background:linear-gradient(135deg,#111827,#312e81)}
+.bal strong{display:block;font-size:30px;font-weight:800;margin:6px 0}.bal span{font-size:12px;opacity:.85}.bal .pill{opacity:1}
+.meter{height:6px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden;margin-bottom:6px}.meter i{display:block;height:100%;background:#4ade80}
+.wbody{padding:16px}.wrow{display:flex;justify-content:space-between;align-items:center;gap:10px}main .wide{width:100%;margin:0;min-height:42px}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 12px}.method{border:1px solid var(--border);border-radius:12px;padding:12px}.pp{height:22px;max-width:100px;object-fit:contain}.method form{margin-top:10px}
+.cover{height:96px}.pfp{width:84px;height:84px;margin-top:-42px;border-width:4px}.stats b{font:800 16px Inter,sans-serif!important}.stats div,main .stats button{font-size:12px;padding:8px}main .swatch{width:28px;height:28px;min-height:28px}
+.item img{width:36px;height:36px}
+.picker2{margin-top:12px}main .picker2 .current{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:8px 14px;background:#fff;color:var(--text);border:1px solid var(--border);text-transform:capitalize}
+.current span{margin-left:auto;font-size:10px;color:var(--muted)}.picker2 i{display:block;width:26px;height:26px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px;max-height:230px;overflow-y:auto}
+main .grid button{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;padding:6px 0;border-radius:10px;background:none;color:var(--text);font-size:11px;text-transform:capitalize}
+main .grid button[aria-pressed=true]{background:#e0f2fe;box-shadow:inset 0 0 0 2px #1d9bf0}
 </style></head><body>
 <main><h1>My profile</h1><div class="box" id="auth"></div><div id="view"></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -374,8 +393,22 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
     if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
-const COLORS = { purple: "#6d28d9", black: "#111014", blue: "#1d4ed8", green: "#15803d", red: "#b91c1c" };
-const nopic = c => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${COLORS[c] || COLORS.purple}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+const COLORS = {   // one value = solid, several = gradient
+  purple: ["#6d28d9"], violet: ["#8b5cf6"], indigo: ["#4338ca"], navy: ["#172554"], blue: ["#1d4ed8"], sky: ["#0284c7"], cyan: ["#0891b2"], teal: ["#0f766e"],
+  green: ["#15803d"], lime: ["#65a30d"], olive: ["#4d5d1e"], yellow: ["#ca8a04"], orange: ["#ea580c"], red: ["#b91c1c"], maroon: ["#6b0f1a"], pink: ["#db2777"],
+  magenta: ["#a21caf"], brown: ["#78350f"], grey: ["#6b7280"], black: ["#111014"],
+  gold: ["#8a6410", "#f6d365", "#b8860b"], silver: ["#6b7280", "#e5e7eb", "#8b929c"], bronze: ["#6e3b17", "#d99a5b", "#8c4a1f"],
+  rainbow: ["#ef4444", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#8b5cf6"], sunset: ["#f97316", "#db2777", "#6d28d9"],
+  ocean: ["#06b6d4", "#1d4ed8", "#172554"], fire: ["#facc15", "#ea580c", "#991b1b"], forest: ["#84cc16", "#15803d", "#052e16"],
+  candy: ["#f472b6", "#c084fc", "#38bdf8"], galaxy: ["#0f0c29", "#5b21b6", "#db2777"]
+};
+const stopsOf = c => COLORS[c] || COLORS.purple;
+const paint = c => { const s = stopsOf(c); return s.length > 1 ? `linear-gradient(135deg,${s.join(",")})` : s[0]; };
+const nopic = c => {
+  const s = stopsOf(c), fill = s.length > 1 ? "url(#g)" : s[0];
+  const grad = s.length > 1 ? `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">${s.map((v, i) => `<stop offset="${i / (s.length - 1)}" stop-color="${v}"/>`).join("")}</linearGradient>` : "";
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${grad}<rect width="100" height="100" fill="${fill}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+};
 const av = c => `<img class="av" src="${nopic(c)}" alt="">`;
 let myColor, colorStop;
 function openAuth(signup) {
@@ -481,7 +514,7 @@ function start(callback) {
 const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
 const qs = new URLSearchParams(location.search), valid = v => /^[A-Za-z0-9]+$/.test(v || "") ? v : "";
 const viewId = valid(qs.get("u")), chatId = valid(qs.get("chat"));
-let wins = [], payouts = [], paypal = "", ppDraft = null, cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "";
+let wins = [], payouts = [], paypal = "", ppDraft = null, cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "", openColors = false;
 
 const pic = id => `<img class="pfp" src="${nopic(cards[id]?.color)}" alt="Profile picture">`;
 const money = c => "$" + (c / 100).toFixed(2), MIN = 100;
@@ -538,9 +571,9 @@ function draw() {
   const mine = wins.filter(w => w.uid === id);
   const isFan = me && fans.some(f => f.from === me.uid);
   const joined = card.joined ? card.joined.toDate().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "not recorded yet";
-  let html = `<section class="card"><div class="cover" style="background:${COLORS[card.color] || COLORS.purple}"></div><div class="who">${pic(id)}<h2>${nameOf(id)}</h2><p class="muted">Joined ${joined}</p>
+  let html = `<section class="card"><div class="cover" style="background:${paint(card.color)}"></div><div class="who">${pic(id)}<h2>${nameOf(id)}</h2><p class="muted">Joined ${joined}</p>
     <div class="stats"><button data-list="followers" aria-expanded="${openList === "followers"}"><b>${fans.length}</b>Followers</button><button data-list="following" aria-expanded="${openList === "following"}"><b>${following.length}</b>Following</button><div><b>${mine.length}</b>Claims</div></div>
-    ${own ? `<p class="muted">Profile colour</p><div class="row">${Object.entries(COLORS).map(([k, v]) => `<button class="swatch" data-color="${k}" aria-label="${k}" aria-pressed="${(card.color || "purple") === k}" style="background:${v}"></button>`).join("")}</div>` : ""}
+    ${own ? colorPicker(COLORS[card.color] ? card.color : "purple") : ""}
     ${own ? "" : `<div class="row"><button data-follow class="${isFan ? "alt" : ""}">${isFan ? "Unfollow" : "Follow"}</button><button data-message>Message</button>${me ? `<button class="alt" data-block>${blocked ? "Unblock" : "Block"}</button>` : ""}</div>`}</div></section>`;
   if (openList) {
     const ids = (openList === "followers" ? fans.map(f => f.from) : following.map(f => f.to)).filter(i => cards[i] && cards[i].status !== "banned");
@@ -550,12 +583,13 @@ function draw() {
     const stop = profile.status !== "safe", bal = stop ? 0 : total(mine.filter(w => !w.payout));
     const now = new Date(), used = payouts.filter(p => p.id.startsWith(`${me.uid}_${now.getUTCFullYear()}_${now.getUTCMonth() + 1}_`)).length;
     const why = stop ? "Withdrawals are paused on your account." : used >= 2 ? "You have used both requests for this month." : bal < MIN ? `Reach ${money(MIN)} to request.` : !paypal ? "Add your PayPal email below first." : "";
-    html += `<section><h3>Wallet (only you see this)</h3>Account status: <span class="pill ${stop ? "bad" : "good"}">${esc(profile.status)}</span>
-      <p><b class="money balance">${money(bal)}</b></p><div class="bar"><i style="width:${Math.min(100, bal * 100 / MIN)}%"></i></div><p>${money(MIN)} minimum withdrawal</p>
-      <button data-withdraw ${why ? "disabled" : ""}>Request withdrawal</button><p class="muted">${why || used + " of 2 requests used this month."}</p>
-      <h3>Payout method: PayPal</h3><form id="pp" class="write"><input id="ppmail" type="email" placeholder="Your PayPal email" value="${esc(ppDraft ?? paypal)}" required><button>Save</button></form>
-      <p class="muted">${paypal ? "Saved: " + esc(paypal) : "No PayPal email saved."}</p><p>Verified payouts are paid on the 21st to 25th of every month.</p>
-      ${[...payouts].sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)).map(p => `<div class="item"><div><b>${money(p.status === "rejected" ? 0 : p.cents || total(mine.filter(w => w.payout === p.id)))}</b><small>${p.at ? p.at.toDate().toLocaleDateString("en-GB") : "sending"} to ${esc(p.paypal)}</small></div><span class="pill ${p.status === "rejected" ? "bad" : p.status === "pending" ? "" : "good"}">${esc(p.status)}</span></div>`).join("")}</section>`;
+    html += `<section class="wallet"><div class="bal"><div class="wrow"><span>Wallet · only you see this</span><span class="pill ${stop ? "bad" : "good"}">${esc(profile.status)}</span></div>
+        <strong>${money(bal)}</strong><div class="meter"><i style="width:${Math.min(100, bal * 100 / MIN)}%"></i></div><span>${money(MIN)} minimum withdrawal</span></div>
+      <div class="wbody"><button class="wide" data-withdraw ${why ? "disabled" : ""}>Request withdrawal</button><p class="hint">${why || used + " of 2 requests used this month."}</p>
+        <div class="method"><div class="wrow"><img class="pp" src="https://logotyp.us/file/paypal.svg" alt="PayPal"><span class="pill ${paypal ? "good" : ""}">${paypal ? "Saved" : "Not added"}</span></div>
+          <form id="pp" class="write"><input id="ppmail" type="email" placeholder="PayPal email" aria-label="PayPal email" value="${esc(ppDraft ?? paypal)}" required><button>Save</button></form></div>
+        <p class="hint">Verified payouts are paid on the 21st to 25th of every month.</p>
+        ${payouts.length ? "<h3>Requests</h3>" : ""}${[...payouts].sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)).map(p => `<div class="item"><div><b>${money(p.status === "rejected" ? 0 : p.cents || total(mine.filter(w => w.payout === p.id)))}</b><small>${p.at ? p.at.toDate().toLocaleDateString("en-GB") : "sending"} to ${esc(p.paypal)}</small></div><span class="pill ${p.status === "rejected" ? "bad" : p.status === "pending" ? "" : "good"}">${esc(p.status)}</span></div>`).join("")}</div></section>`;
   }
   const tagOf = w => { const p = payouts.find(p => p.id === w.payout); return held ? "Paused" : !own || !w.payout ? money(w.cents) : p?.status === "paid" ? "Paid" : "Requested"; };
   html += `<section><h3>Claimed challenges</h3>${mine.map(w => `<div class="item"><div><b>${titles[w.ch]}</b><small>${w.at ? w.at.toDate().toLocaleDateString("en-GB") : ""}</small></div><span class="pill ${held ? "bad" : "good"}">${tagOf(w)}</span></div>`).join("") || "<p>No claims yet.</p>"}</section>`;
@@ -567,6 +601,9 @@ function draw() {
   v.innerHTML = html;
   if (own) { const f = $("#find"); f.value = search; f.oninput = () => { search = f.value; found(); }; const pp = $("#ppmail"); if (pp) pp.oninput = () => ppDraft = pp.value; if (typing === "find") f.focus(); if (typing === "ppmail") $("#ppmail")?.focus(); found(); $("#found").scrollTop = scroll; }
 }
+
+const colorPicker = now => `<div class="picker2"><button class="current" data-colors aria-expanded="${openColors}"><i style="background:${paint(now)}"></i>Colour: ${now}<span>${openColors ? "▲" : "▼"}</span></button>
+  ${openColors ? `<div class="grid">${Object.keys(COLORS).map(k => `<button data-color="${k}" aria-pressed="${k === now}"><i style="background:${paint(k)}"></i>${k}</button>`).join("")}</div>` : ""}</div>`;
 
 function found() {
   const q = search.trim().toLowerCase();
@@ -598,6 +635,8 @@ function allowed() {
 $("#view").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
+  if (b.hasAttribute("data-colors")) { openColors = !openColors; return draw(); }
+  if (b.dataset.color) openColors = false, draw();
   if (b.dataset.color) return db.doc("profiles/" + me.uid).set({ color: b.dataset.color }, { merge: true }).catch(err => alert("Not saved: " + err.code));
   if (b.hasAttribute("data-withdraw")) return withdraw(b);
   if (b.dataset.list) { openList = openList === b.dataset.list ? "" : b.dataset.list; return draw(); }
@@ -646,7 +685,7 @@ $("#view").addEventListener("submit", async e => {
 start(draw);
 if (ready) {
   db.collection("wins").onSnapshot(q => { wins = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, fail);
-  db.collection("profiles").onSnapshot(q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); draw(); }, fail);
+  db.collection("profiles").onSnapshot(q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()]).filter(([, c]) => c.name)); draw(); }, fail);
   db.collection("follows").onSnapshot(q => { follows = q.docs.map(d => d.data()); draw(); }, fail);
 }
 </script></body></html>

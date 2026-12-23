@@ -316,6 +316,13 @@ main .cm{display:flex;gap:10px;border:0;padding:8px 0}.bubble{background:#f6f2ff
 .tabs3{display:flex;gap:6px;position:sticky;top:calc(var(--nav-h) + 8px);z-index:5;padding:6px;background:#f1e8ff;border-radius:999px;margin-bottom:14px}
 main .tabs3 button{flex:1;margin:0;padding:6px;background:none;color:#5b21b6}main .tabs3 button.on{background:#6d28d9;color:#fff}
 .line{display:flex;align-items:center;gap:10px}.line div{flex:1;min-width:0}.line small{display:block;color:var(--muted)}main button:disabled{opacity:.4}.money{color:#15803d}#admin{min-height:60vh}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+main,#dlg,#acct .chipbtn,.menu a,.menu button{font-family:Inter,system-ui,sans-serif!important}
+main{font-size:14px;line-height:1.5}main h1{font:800 20px/1.3 Inter,sans-serif;margin-bottom:12px}main h2{font:800 17px/1.3 Inter,sans-serif!important}
+main h3{font:700 13px/1.4 Inter,sans-serif;margin:12px 0 6px;color:var(--text)}main section h3:first-child{margin-top:0}
+main .box,main section{padding:16px;margin-bottom:12px;border-radius:14px}main button,.chipbtn{font-size:13px;font-weight:600}main button{min-height:36px;padding:6px 14px}
+main input,main select{font-size:14px;padding:9px 12px}main small{font-size:12px}.pill{font-size:12px;padding:2px 10px;font-weight:600}
+main button.mini{font-size:12px;min-height:26px}.nav-logo{font-size:15px}.navbar{height:60px}:root{--nav-h:60px}.chipbtn .av{width:28px;height:28px}
 </style></head><body>
 <main><h1>Manage accounts</h1><div class="box" id="auth"></div><div id="admin"></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -362,8 +369,22 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
     if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
-const COLORS = { purple: "#6d28d9", black: "#111014", blue: "#1d4ed8", green: "#15803d", red: "#b91c1c" };
-const nopic = c => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="${COLORS[c] || COLORS.purple}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+const COLORS = {   // one value = solid, several = gradient
+  purple: ["#6d28d9"], violet: ["#8b5cf6"], indigo: ["#4338ca"], navy: ["#172554"], blue: ["#1d4ed8"], sky: ["#0284c7"], cyan: ["#0891b2"], teal: ["#0f766e"],
+  green: ["#15803d"], lime: ["#65a30d"], olive: ["#4d5d1e"], yellow: ["#ca8a04"], orange: ["#ea580c"], red: ["#b91c1c"], maroon: ["#6b0f1a"], pink: ["#db2777"],
+  magenta: ["#a21caf"], brown: ["#78350f"], grey: ["#6b7280"], black: ["#111014"],
+  gold: ["#8a6410", "#f6d365", "#b8860b"], silver: ["#6b7280", "#e5e7eb", "#8b929c"], bronze: ["#6e3b17", "#d99a5b", "#8c4a1f"],
+  rainbow: ["#ef4444", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#8b5cf6"], sunset: ["#f97316", "#db2777", "#6d28d9"],
+  ocean: ["#06b6d4", "#1d4ed8", "#172554"], fire: ["#facc15", "#ea580c", "#991b1b"], forest: ["#84cc16", "#15803d", "#052e16"],
+  candy: ["#f472b6", "#c084fc", "#38bdf8"], galaxy: ["#0f0c29", "#5b21b6", "#db2777"]
+};
+const stopsOf = c => COLORS[c] || COLORS.purple;
+const paint = c => { const s = stopsOf(c); return s.length > 1 ? `linear-gradient(135deg,${s.join(",")})` : s[0]; };
+const nopic = c => {
+  const s = stopsOf(c), fill = s.length > 1 ? "url(#g)" : s[0];
+  const grad = s.length > 1 ? `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">${s.map((v, i) => `<stop offset="${i / (s.length - 1)}" stop-color="${v}"/>`).join("")}</linearGradient>` : "";
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${grad}<rect width="100" height="100" fill="${fill}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+};
 const av = c => `<img class="av" src="${nopic(c)}" alt="">`;
 let myColor, colorStop;
 function openAuth(signup) {
@@ -488,24 +509,26 @@ function watch() {
   shell();
   const list = q => q.docs.map(d => ({ id: d.id, ...d.data() }));
   const on = (name, f) => stops.push(db.collection(name).onSnapshot(q => { f(q); render(); }, badFail));
-  on("users", q => { users = list(q); syncCards(); });
+  on("users", q => { users = list(q).map(u => ({ ...u, broken: !u.name, name: String(u.name || "Unnamed record"), email: u.email || "no email", status: u.status || "safe" })); syncCards(); });
   on("profiles", q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); syncCards(); });
   on("claims", q => claims = Object.fromEntries(q.docs.map(d => [d.id, d.data()])));
   on("wins", q => wins = list(q));
   on("payouts", q => payouts = list(q));
 }
+const tried = new Set();   // one attempt each, so a refused write cannot loop
 function syncCards() {   // public card mirrors each player's status
   if (!cards) return;
-  users.forEach(u => {
+  users.filter(u => !u.broken).forEach(u => {
     const c = cards[u.id];
-    if (!c || (c.status || "safe") !== u.status) db.doc("profiles/" + u.id).set({ name: u.name, status: u.status, verified: !!c?.verified }, { merge: true });
+    const key = u.id + u.status;
+    if ((!c || (c.status || "safe") !== u.status) && !tried.has(key)) { tried.add(key); db.doc("profiles/" + u.id).set({ name: u.name, status: u.status, verified: !!c?.verified }, { merge: true }).then(() => tried.delete(key), e => { note = "Could not update " + u.name + ": " + e.code; }); }
   });
 }
 function shell() {
   root.innerHTML = `<nav class="tabs3">${TABS.map((t, i) => `<button data-tab="${i}">${t}</button>`).join("")}</nav><p id="note" role="status"></p>
     <div class="panel">${Object.entries(titles).map(([ch, t]) => `<section data-ch-id="${ch}"><h3>${t}</h3><span class="pill">Checking...</span><input list="names" placeholder="Paste player name" aria-label="Player name">
       <button data-act="claim">Mark claimed</button><button class="alt" data-act="reopen">Reopen for a new winner</button><button class="alt" data-act="cancel">Cancel claim</button></section>`).join("")}<datalist id="names"></datalist></div>
-    <div class="panel"><input id="search" placeholder="Search players by name"><div id="players"></div></div>
+    <div class="panel"><input id="search" type="search" placeholder="Search by name or email" autocomplete="off"><p id="count" class="muted"></p><div id="players"></div></div>
     <div class="panel"><p>Verified payouts are paid on the 21st to 25th of every month.</p><div id="requests"></div></div>`;
   $("#search").oninput = e => { search = e.target.value; players(); };
   show(tab);
@@ -529,10 +552,12 @@ function render() {
 }
 function players() {
   const q = search.trim().toLowerCase();
-  $("#players").innerHTML = users.filter(u => u.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map(u => {
+  const found = users.filter(u => (u.name + " " + u.email).toLowerCase().includes(q));
+  $("#count").textContent = `${found.length} of ${users.length} accounts`;
+  $("#players").innerHTML = found.sort((a, b) => a.name.localeCompare(b.name)).map(u => {
     const c = cards?.[u.id] || {}, open = openPlayer === u.id;
     return `<section data-id="${u.id}"><div class="line">${av(c.color)}<div><b>${esc(u.name)}</b>${c.verified ? badge : ""}</div><span class="pill ${u.status === "safe" ? "good" : "bad"}">${esc(u.status)}</span></div>
-      <button class="alt" data-act="options">${open ? "Hide options" : "View options"}</button>${!open ? "" : `<p>${esc(u.email)}</p><p>Total paid out: <b>${money(Math.round((u.paid || 0) * 100))}</b></p>
+      <button class="alt" data-act="options">${open ? "Hide options" : "View options"}</button>${!open ? "" : `<p>${esc(u.email)}</p>${u.broken ? "<p><b>This record has no name, so it is incomplete. You can delete it.</b></p>" : ""}<p>Total paid out: <b>${money(Math.round((u.paid || 0) * 100))}</b></p>
       <label>Status<select>${["safe", "suspended", "banned"].map(s => `<option ${s === u.status ? "selected" : ""}>${s}</option>`).join("")}</select></label>
       <button data-act="verify">${c.verified ? "Remove verification" : "Verify account"}</button><button class="alt" data-act="copy">Copy name</button>
       <button class="alt" data-act="unclaim">Remove their claims</button><button class="alt" data-act="wipe">Delete their comments</button><button data-act="delete">Delete account</button>`}</section>`;
