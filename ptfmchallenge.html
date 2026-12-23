@@ -336,19 +336,11 @@ main .cm.reply{margin-left:42px}.cm.gold .bubble{background:#fef3c7;border:1px s
 <div class="prize"><div><small>Cash prize</small><span class="money">$0.10</span></div><span class="pill state">Unclaimed</span></div>
 <h3>Proof needed</h3><ul><li>Screenshot of the start of the league</li><li>Screenshot of the history screen</li><li>Screenshot of your homepage</li></ul>
 <div class="comments"></div></div></section>
-<script>
-// CLAIMANT NAME (Challenge 1): type the name between the quotes
-claim1 = "";
-</script>
 
 <section class="game" data-ch="2" id="c2"><div class="game-head"><span class="tag">Challenge 2</span><h2>Sign Messi and Ronaldo in the same team</h2></div><div class="game-body">
 <div class="prize"><div><small>Cash prize</small><span class="money">$0.10</span></div><span class="pill state">Unclaimed</span></div>
 <h3>Proof needed</h3><ul><li>Screenshot of the negotiations</li><li>Screenshot of the squad list</li><li>Screenshot of the tactics screen</li><li>Screenshot of the finance screen</li><li>Screenshot of the homepage</li></ul>
 <div class="comments"></div></div></section>
-<script>
-// CLAIMANT NAME (Challenge 2): type the name between the quotes
-claim2 = "";
-</script>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -482,7 +474,7 @@ function start(callback) {
 let comments = [], likes = [];
 const open_ = {}, replyTo = {};
 const OWNER = "nwn6jaPUKgaOsYYU9sHZVitWnvk1";   // your comments show in gold
-const claims = { 1: claim1, 2: claim2 };
+let claims = null;   // set from the admin page
 
 function row(c, reply) {
   const liked = me && c.likes.includes(me.uid) ? " on" : "";
@@ -492,8 +484,8 @@ function row(c, reply) {
 
 function draw() {
   document.querySelectorAll("section[data-ch]").forEach(s => {
-    const ch = +s.dataset.ch, who = claims[ch].trim(), tag = s.querySelector(".state");
-    tag.textContent = who ? "Claimed by " + who : "Unclaimed";
+    const ch = +s.dataset.ch, who = (claims?.[ch] || "").trim(), tag = s.querySelector(".state");
+    tag.textContent = !claims ? "Checking..." : who ? "Claimed by " + who : "Unclaimed";
     tag.classList.toggle("good", !!who);
     const box = s.querySelector(".comments"), typed = box.querySelector("input")?.value || "";
     const list = comments.filter(c => c.ch === ch), mine = likes.filter(l => l.ch === ch);
@@ -557,6 +549,7 @@ document.addEventListener("click", e => {
 start(draw);
 draw();
 if (ready) {
+  db.collection("claims").onSnapshot(q => { claims = Object.fromEntries(q.docs.map(d => [d.id, d.data().name])); draw(); });
   db.collection("comments").orderBy("time").onSnapshot(q => { comments = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); });
   db.collection("likes").onSnapshot(q => { likes = q.docs.map(d => d.data()); draw(); });
 }

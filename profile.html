@@ -448,7 +448,7 @@ function start(callback) {
 </script>
 <script>
 const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
-let claims = [];   // read straight from ptfmchallenge.html
+let claims = [];   // set from the admin page
 function draw() {
   if (!profile) return $("#view").innerHTML = me && !loadError && !missing ? "<p>Loading your profile...</p>" : "";
   const mine = claims.filter(c => c.name.toLowerCase() === profile.name.toLowerCase());
@@ -462,8 +462,8 @@ function draw() {
   <section><h2>Claimed challenges</h2>${mine.map(c => `<p>${titles[c.id]} <span class="pill good">+$0.10</span></p>`).join("") || "<p>None yet. Pick one on the PTFM page.</p>"}</section>`;
 }
 start(draw);
-fetch("ptfmchallenge.html", { cache: "no-store" }).then(r => r.text()).then(t => {
-  claims = [...t.matchAll(/^claim(\d+) = "([^"]*)";/gm)].map(m => ({ id: m[1], name: m[2].trim() }));
+db.collection("claims").onSnapshot(q => {
+  claims = q.docs.map(d => ({ id: d.id, name: (d.data().name || "").trim() }));
   draw();
 });
 </script></body></html>

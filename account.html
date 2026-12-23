@@ -313,7 +313,7 @@ main .cm{display:flex;gap:10px;border:0;padding:8px 0}.bubble{background:#f6f2ff
 .write{display:flex;gap:8px;align-items:center}main .write input{flex:1;min-width:0;margin:0;border-radius:99px}main .write button{margin:0}
 #dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
 </style></head><body>
-<main><h1>Manage accounts</h1><div class="box" id="auth"></div><div id="list"></div></main>
+<main><h1>Manage accounts</h1><div class="box" id="auth"></div><div id="claims"></div><div id="list"></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -443,11 +443,40 @@ function start(callback) {
 
 </script>
 <script>
-let users = [], watching;
+let users = [], watching, claimStop;
+const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
+function showClaims() {
+  if (claimStop) return;
+  $("#claims").innerHTML = `<section><h2>Challenge claims</h2>${Object.entries(titles).map(([ch, t]) => `<div data-ch-id="${ch}"><h3>${t}</h3><span class="pill">Checking...</span><input placeholder="Paste player name" aria-label="Player name for ${t}"><button data-save>Mark claimed</button><button class="alt" data-clear>Unclaim</button></div>`).join("")}<p id="claimMsg" role="status"></p></section>`;
+  claimStop = db.collection("claims").onSnapshot(q => {
+    const names = Object.fromEntries(q.docs.map(d => [d.id, d.data().name]));
+    $("#claims").querySelectorAll("[data-ch-id]").forEach(el => {
+      const who = names[el.dataset.chId], tag = el.querySelector(".pill");
+      tag.textContent = who ? "Claimed by " + who : "Unclaimed";
+      tag.classList.toggle("good", !!who);
+    });
+  }, e => { $("#claimMsg").textContent = "Could not load claims: " + e.code; });
+}
+$("#claims").addEventListener("click", async e => {
+  const el = e.target.closest("[data-ch-id]"), save = e.target.hasAttribute("data-save");
+  if (!el || !(save || e.target.hasAttribute("data-clear"))) return;
+  const ch = el.dataset.chId, input = el.querySelector("input"), out = $("#claimMsg");
+  const typed = input.value.trim().replace(/\s+/g, " ").toLowerCase();
+  const user = users.find(u => u.name.toLowerCase() === typed);
+  if (save && !user) return out.textContent = "No account has that name. Use Copy name below, then paste it.";
+  if (!save && !confirm("Set this challenge back to Unclaimed?")) return;
+  try {
+    const ref = db.doc("claims/" + ch);
+    await (save ? ref.set({ name: user.name }) : ref.delete());
+    input.value = "";
+    out.textContent = save ? "Saved: " + user.name : "Challenge is now unclaimed.";
+  } catch (err) { out.textContent = "Not saved: " + err.code; }
+});
 function draw() {
-  if (!me) { if (watching) watching(); watching = null; return $("#list").innerHTML = "<p>Log in with your admin account.</p>"; }
+  if (!me) { if (watching) watching(); watching = null; if (claimStop) claimStop(); claimStop = null; $("#claims").innerHTML = ""; return $("#list").innerHTML = "<p>Log in with your admin account.</p>"; }
   if (watching) return;
   watching = db.collection("users").onSnapshot(q => {
+    showClaims();
     users = q.docs.map(d => ({ id: d.id, ...d.data() }));
     $("#list").innerHTML = users.map(u => `<section data-id="${u.id}"><h2>${esc(u.name)}</h2><p>${esc(u.email)}</p>
     <label>Status<select>${["safe", "suspended", "banned"].map(s => `<option ${s === u.status ? "selected" : ""}>${s}</option>`).join("")}</select></label>
@@ -469,6 +498,7 @@ $("#list").addEventListener("click", async e => {
     const b = db.batch();
     (await db.collection("comments").where("uid", "==", u.id).get()).forEach(d => b.delete(d.ref));
     (await db.collection("likes").where("uid", "==", u.id).get()).forEach(d => b.delete(d.ref));
+    (await db.collection("claims").get()).forEach(d => { if (d.data().name.toLowerCase() === u.name.toLowerCase()) b.delete(d.ref); });
     b.delete(db.doc("users/" + u.id)); b.delete(db.doc("names/" + u.name.toLowerCase()));
     await b.commit();
   }
