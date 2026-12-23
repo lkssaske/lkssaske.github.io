@@ -324,6 +324,8 @@ main .box,main section{padding:16px;margin-bottom:12px;border-radius:14px}main b
 main input,main select{font-size:14px;padding:9px 12px}main small{font-size:12px}.pill{font-size:12px;padding:2px 10px;font-weight:600}
 main button.mini{font-size:12px;min-height:26px}.nav-logo{font-size:15px}.navbar{height:60px}:root{--nav-h:60px}.chipbtn .av{width:28px;height:28px}
 .viewp{display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;margin-top:6px;border-radius:999px;border:1px solid var(--border);font-size:13px;font-weight:600;color:#5b21b6;vertical-align:top}
+.on-dot{display:inline-block;width:10px;height:10px;margin-left:6px;border-radius:50%;background:#22c55e}.on-dot[hidden]{display:none}
+.adm{margin:0 0 0 6px;background:#fef3c7;color:#92400e}
 </style></head><body>
 <main><h1>Manage accounts</h1><div class="box" id="auth"></div><div id="admin"></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -432,7 +434,10 @@ function askName() {
 function authBox() {
   const chip = $("#acct"), box = $("#auth"), name = profile?.name;
   if (me) {
-    if (profile || loadError) $("#dlg").close(); box.hidden = !loadError;
+    if (profile || loadError) $("#dlg").close();
+    const limited = profile && profile.status !== "safe";
+    box.hidden = !loadError && !limited;
+    if (limited) box.innerHTML = `<b>Your account is ${esc(profile.status)}.</b> You can only message admins. <a href="profile.html?chat=system" style="color:#6d28d9;font-weight:700;text-decoration:underline">Appeal here</a>`;
     if (loadError) box.textContent = "Could not load your profile (" + loadError + "). Refresh the page.";
     chip.innerHTML = `<button class="chipbtn">${av(myColor)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
     chip.querySelector(".chipbtn").onclick = () => missing ? askName() : chip.querySelector(".menu").hidden ^= 1;
@@ -465,21 +470,52 @@ async function createAccount() {
   } catch (e) { msg(nice(e)); }
 }
 
+// ===== active / last seen =====
+let presence = {}, skew = 0, pinged = 0;
+function ping() {
+  if (!db || !me || !profile || document.visibilityState === "hidden" || Date.now() - pinged < 60000) return;
+  pinged = Date.now();
+  db.doc("presence/" + me.uid).set({ at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => { pinged = 0; });
+}
+const seenAt = id => presence[id]?.at?.toMillis?.() || 0;
+const isActive = id => seenAt(id) > 0 && Date.now() + skew - seenAt(id) < 240000;
+function ago(id) {
+  if (isActive(id)) return "Active now";
+  if (!seenAt(id)) return "";
+  const min = Math.floor((Date.now() + skew - seenAt(id)) / 60000);
+  return "Last seen " + (min < 60 ? min + " min ago" : min < 1440 ? Math.floor(min / 60) + " h ago" : Math.floor(min / 1440) + " d ago");
+}
+const dot = id => `<i class="on-dot" data-dot="${id}" ${isActive(id) ? "" : "hidden"} title="Active now"></i>`;
+const seenLine = (id, other = "") => `<small data-seen="${id}" data-other="${other}">${ago(id) || other}</small>`;
+function paintPresence() {
+  document.querySelectorAll("[data-dot]").forEach(e => e.hidden = !isActive(e.dataset.dot));
+  document.querySelectorAll("[data-seen]").forEach(e => e.textContent = ago(e.dataset.seen) || e.dataset.other || "");
+}
+function watchPresence() {
+  db.collection("presence").onSnapshot(q => {
+    presence = Object.fromEntries(q.docs.map(d => [d.id, d.data({ serverTimestamps: "estimate" })]));
+    if (me && seenAt(me.uid) && Date.now() - pinged < 10000) skew = seenAt(me.uid) - pinged;
+    paintPresence();
+  }, () => {});
+}
+const rank = (cards, a, b) => (!!cards[b].admin - !!cards[a].admin) || (isActive(b) - isActive(a)) || cards[a].name.localeCompare(cards[b].name);   // admins first
+setInterval(() => { ping(); paintPresence(); }, 60000);
+document.addEventListener("visibilitychange", ping);
+
 function start(callback) {
   onUser = callback || onUser;
   if (!ready) return authBox();
   firebase.initializeApp(firebaseConfig);
   auth = firebase.auth(); db = firebase.firestore();
   auth.onAuthStateChanged(u => {   // login is remembered on this device
-    me = u; profile = null; if (stop) stop();
+    me = u; profile = null; pinged = 0; if (stop) stop();
     authBox(); onUser();
     loadError = "";
     if (colorStop) colorStop(); colorStop = null; myColor = undefined;
     if (u) colorStop = db.doc("profiles/" + u.uid).onSnapshot(d => { myColor = d.data()?.color; authBox(); }, () => {});
     if (u) stop = db.doc("users/" + u.uid).onSnapshot({ includeMetadataChanges: true }, d => {
       profile = d.data() || null; missing = !d.exists && !d.metadata.fromCache;
-      if (profile?.status === "banned") { alert("This account has been shut down."); return auth.signOut(); }
-      authBox(); onUser();
+      authBox(); onUser(); ping();
       if (profile && !d.metadata.hasPendingWrites && !d.metadata.fromCache) syncPublic(u, profile);
       if (missing && !signingUp && !($("#dlg").open && $("#lo"))) askName();
     }, e => { loadError = e.code || e.message; authBox(); onUser(); });
@@ -488,11 +524,12 @@ function start(callback) {
 
 </script>
 <script>
-const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
-const TABS = ["Challenges", "Players", "Withdrawals"];
+const titles = {"1": "Win the Premier League title", "2": "Sign Messi and Ronaldo in the same team", "3": "Buy Santa", "4": "Reach a $100m portfolio", "5": "Reach a 90 OVR rating", "6": "First to reach 2030", "7": "Upgrade your stadium to level 5", "8": "Become a club chairman at any club", "9": "Win the league with Man United", "10": "Build a 90 OVR squad", "11": "Promote a League Two club to the Premier League", "12": "Reach the 2050 season"};
+const prizes = {"1": 10, "2": 10, "3": 50, "4": 20, "5": 10, "6": 20, "7": 40, "8": 20, "9": 30, "10": 20, "11": 100, "12": 500};   // cents
+const TABS = ["Challenges", "Players", "Withdrawals", "Bugs"];
 const money = c => "$" + (c / 100).toFixed(2), total = list => list.reduce((n, w) => n + w.cents, 0);
 const date = t => t ? t.toDate().toLocaleDateString("en-GB") : "";
-let users = [], cards = null, claims = {}, wins = [], payouts = [], stops = [], checked = null, ok = false;
+let users = [], cards = null, claims = {}, wins = [], payouts = [], bugs = [], stops = [], checked = null, ok = false;
 let tab = 0, search = "", openPlayer = "", openPayout = "", note = "";
 const root = $("#admin");
 
@@ -500,7 +537,7 @@ const badFail = e => { note = "Could not load: " + e.code + ". Publish the new F
 function draw() {   // nothing is loaded or shown until the database confirms you are an admin
   const uid = me?.uid || null;
   if (uid === checked) return;
-  checked = uid; ok = false; stops.forEach(f => f()); stops = []; users = []; cards = null; claims = {}; wins = []; payouts = []; note = "";
+  checked = uid; ok = false; stops.forEach(f => f()); stops = []; users = []; cards = null; claims = {}; wins = []; payouts = []; bugs = []; note = "";
   if (!uid) return root.innerHTML = "<section><p>This page is for admins only.</p></section>";
   root.innerHTML = "<p>Checking access...</p>";
   const deny = () => { if (checked === uid) root.innerHTML = "<section><h2>Admins only</h2><p>Your account does not have access to this page.</p></section>"; };
@@ -515,6 +552,7 @@ function watch() {
   on("claims", q => claims = Object.fromEntries(q.docs.map(d => [d.id, d.data()])));
   on("wins", q => wins = list(q));
   on("payouts", q => payouts = list(q));
+  on("bugs", q => bugs = list(q));
 }
 const tried = new Set();   // one attempt each, so a refused write cannot loop
 function syncCards() {   // public card mirrors each player's status
@@ -530,12 +568,13 @@ function shell() {
     <div class="panel">${Object.entries(titles).map(([ch, t]) => `<section data-ch-id="${ch}"><h3>${t}</h3><span class="pill">Checking...</span><input list="names" placeholder="Paste player name" aria-label="Player name">
       <button data-act="claim">Mark claimed</button><button class="alt" data-act="reopen">Reopen for a new winner</button><button class="alt" data-act="cancel">Cancel claim</button></section>`).join("")}<datalist id="names"></datalist></div>
     <div class="panel"><input id="search" type="search" placeholder="Search by name or email" autocomplete="off"><p id="count" class="muted"></p><div id="players"></div></div>
-    <div class="panel"><p>Verified payouts are paid on the 21st to 25th of every month.</p><div id="requests"></div></div>`;
+    <div class="panel"><p>Verified payouts are paid on the 21st to 25th of every month.</p><div id="requests"></div></div>
+    <div class="panel"><p>Approving a bug adds $0.10 to the player's balance.</p><div id="bugreports"></div></div>`;
   $("#search").oninput = e => { search = e.target.value; players(); };
   show(tab);
 }
 function show(i) {
-  tab = Math.max(0, Math.min(2, i));
+  tab = Math.max(0, Math.min(3, i));
   root.querySelectorAll(".panel").forEach((p, n) => p.hidden = n !== tab);
   root.querySelectorAll("[data-tab]").forEach((b, n) => b.classList.toggle("on", n === tab));
 }
@@ -549,13 +588,21 @@ function render() {
     tag.textContent = who ? "Claimed by " + who : "Unclaimed"; tag.classList.toggle("good", !!who);
   });
   $("#names").innerHTML = users.map(u => `<option value="${esc(u.name)}">`).join("");
-  players(); requests();
+  const fresh = bugs.filter(b => b.status === "pending").length;
+  root.querySelector('[data-tab="3"]').textContent = "Bugs" + (fresh ? ` (${fresh})` : "");
+  players(); requests(); bugReports();
+}
+function bugReports() {
+  const order = { pending: 0, approved: 1, rejected: 2 };
+  $("#bugreports").innerHTML = [...bugs].sort((a, b) => order[a.status] - order[b.status] || (b.at?.seconds || 0) - (a.at?.seconds || 0)).map(b => `<section data-bug="${esc(b.id)}">
+    <div class="line"><div><b>${esc(b.name)}</b><small>${date(b.at)}</small></div><span class="pill ${b.status === "approved" ? "good" : b.status === "rejected" ? "bad" : ""}">${esc(b.status)}</span></div>
+    <p style="white-space:pre-wrap">${esc(b.text)}</p>${b.status === "pending" ? '<button data-act="approve">Approve (+$0.10)</button><button class="alt" data-act="deny">Reject</button>' : '<button class="alt" data-act="undo">Undo decision</button>'}<button class="alt" data-act="delbug">Delete</button></section>`).join("") || "<p>No bug reports yet.</p>";
 }
 function players() {
   const q = search.trim().toLowerCase();
   const found = users.filter(u => (u.name + " " + u.email).toLowerCase().includes(q));
   $("#count").textContent = `${found.length} of ${users.length} accounts`;
-  $("#players").innerHTML = found.sort((a, b) => a.name.localeCompare(b.name)).map(u => {
+  $("#players").innerHTML = found.sort((a, b) => (!!cards?.[b.id]?.admin - !!cards?.[a.id]?.admin) || a.name.localeCompare(b.name)).map(u => {
     const c = cards?.[u.id] || {}, open = openPlayer === u.id;
     return `<section data-id="${u.id}"><div class="line">${av(c.color)}<div><b>${esc(u.name)}</b>${c.verified ? badge : ""}</div><span class="pill ${u.status === "safe" ? "good" : "bad"}">${esc(u.status)}</span></div>
       <button class="alt" data-act="options">${open ? "Hide options" : "View options"}</button><a class="viewp" href="profile.html?u=${u.id}">View profile</a>${!open ? "" : `<p>${esc(u.email)}</p>${u.broken ? "<p><b>This record has no name, so it is incomplete. You can delete it.</b></p>" : ""}<p>Total paid out: <b>${money(Math.round((u.paid || 0) * 100))}</b></p>
@@ -571,12 +618,16 @@ function requests() {
     const cents = p.cents || total(mine), live = p.status === "pending" || p.status === "verified";
     return `<section data-pay="${p.id}"><div class="line"><div><b>${esc(p.name)}</b><small>${date(p.at)}</small></div><b class="money">${money(p.status === "rejected" ? 0 : cents)}</b><span class="pill ${p.status === "rejected" ? "bad" : p.status === "pending" ? "" : "good"}">${esc(p.status)}</span></div>
       <button class="alt" data-act="view">${open ? "Close" : "Open request"}</button>${!open ? "" : `<p>PayPal: <b style="user-select:all">${esc(p.paypal)}</b></p>
-      <p>Account status: <b>${esc(u?.status || "deleted")}</b></p><h3>Challenges in this request</h3>${mine.map(w => `<p>${titles[w.ch]} (${date(w.at)}) <b>${money(w.cents)}</b></p>`).join("") || "<p>None.</p>"}
+      <p>Account status: <b>${esc(u?.status || "deleted")}</b></p><h3>Challenges in this request</h3>${mine.map(w => `<p>${titles[w.ch] || "Approved bug report"} (${date(w.at)}) <b>${money(w.cents)}</b></p>`).join("") || "<p>None.</p>"}
       ${cents < 100 && live ? "<p><b>Warning: this is below the $1.00 minimum.</b></p>" : ""}
       ${!live ? "" : `<button class="alt" data-act="copymail">Copy PayPal</button><button data-act="check" ${p.status === "pending" ? "" : "disabled"}>${p.status === "pending" ? "Verify" : "Verified"}</button><button data-act="paid" ${p.status === "verified" && u?.status === "safe" ? "" : "disabled"}>Paid</button><button class="alt" data-act="reject">Reject request</button>`}`}</section>`;
   }).join("") || "<p>No withdrawal requests yet.</p>";
 }
 
+const notice = (b, uid, text) => b.set(db.collection("notices").doc(), { uid, text, at: firebase.firestore.FieldValue.serverTimestamp() });
+const statusText = { safe: "Your account is back to normal. You can like, comment and message again.",
+  suspended: "Your account has been suspended. You can't like, comment or message other players. To appeal, message an admin.",
+  banned: "Your account has been banned. You can't like, comment or message other players. To appeal, message an admin." };
 const run = async f => { try { await f(); note = "Done."; } catch (e) { note = "Not done: " + (e.code || e.message); alert(note); } render(); };
 const removeAll = async (b, name, field, value) => (await db.collection(name).where(field, "==", value).get()).forEach(d => b.delete(d.ref));
 
@@ -596,7 +647,7 @@ root.addEventListener("click", e => {
       if (claim) return alert("Already claimed. Reopen or cancel that claim first.");
       return run(async () => {
         const b = db.batch(), win = db.collection("wins").doc();
-        b.set(win, { uid: u.id, ch: +ch, cents: 10, at: F.serverTimestamp(), payout: "" });
+        b.set(win, { uid: u.id, ch: +ch, cents: prizes[ch], at: F.serverTimestamp(), payout: "" });
         b.set(db.doc("claims/" + ch), { name: u.name, uid: u.id, win: win.id });
         await b.commit(); input.value = "";
       });
@@ -630,29 +681,57 @@ root.addEventListener("click", e => {
     return;
   }
 
+  const bEl = t.closest("[data-bug]");
+  if (bEl) {
+    const bug = bugs.find(b => b.id === bEl.dataset.bug), ref = db.doc("bugs/" + bug.id), winRef = db.doc("wins/bug_" + bug.id);
+    const win = wins.find(w => w.id === "bug_" + bug.id);
+    if (act === "approve") {
+      const u = users.find(u => u.id === bug.uid);
+      if (u?.status !== "safe") return alert(bug.name + " is " + (u?.status || "deleted") + " and can't be paid.");
+      return run(async () => {
+        const b = db.batch();
+        b.update(ref, { status: "approved", reviewedAt: F.serverTimestamp() });
+        b.set(winRef, { uid: bug.uid, ch: 0, cents: 10, at: F.serverTimestamp(), payout: "" });
+        await b.commit();
+      });
+    }
+    if (act === "deny") return run(() => ref.update({ status: "rejected", reviewedAt: F.serverTimestamp() }));
+    if (act === "undo") {
+      if (win?.payout) return alert("That money is already in a withdrawal request or paid.");
+      return run(async () => { const b = db.batch(); b.update(ref, { status: "pending" }); if (win) b.delete(winRef); await b.commit(); });
+    }
+    if (act === "delbug" && confirm("Delete this report? Any money already earned stays.")) return run(() => ref.delete());
+    return;
+  }
+
   if (!pEl) return;
   const u = users.find(u => u.id === pEl.dataset.id);
   if (act === "options") { openPlayer = openPlayer === u.id ? "" : u.id; return players(); }
   if (act === "copy") return navigator.clipboard.writeText(u.name);
-  if (act === "verify") return run(() => db.doc("profiles/" + u.id).set({ name: u.name, verified: !cards?.[u.id]?.verified }, { merge: true }));
+  if (act === "verify") return run(async () => {
+    const b = db.batch(), on = !cards?.[u.id]?.verified;
+    b.set(db.doc("profiles/" + u.id), { name: u.name, verified: on }, { merge: true });
+    if (on) notice(b, u.id, "Congratulations! You are now a verified user.");
+    await b.commit();
+  });
   if (act === "wipe" && confirm("Delete all comments by " + u.name + "?")) return run(async () => { const b = db.batch(); await removeAll(b, "comments", "uid", u.id); await b.commit(); });
   if (act === "unclaim" && confirm("Remove all claims by " + u.name + "? Money not yet requested is removed too.")) return run(async () => {
     const b = db.batch(); await removeAll(b, "claims", "name", u.name);
-    wins.filter(w => w.uid === u.id && !w.payout).forEach(w => b.delete(db.doc("wins/" + w.id))); await b.commit();
+    wins.filter(w => w.uid === u.id && !w.payout && w.ch).forEach(w => b.delete(db.doc("wins/" + w.id))); await b.commit();
   });
   if (act === "delete" && confirm("Delete " + u.name + " and everything they posted?")) return run(async () => {
     const b = db.batch();
-    for (const n of ["comments", "likes", "wins", "payouts"]) await removeAll(b, n, "uid", u.id);
+    for (const n of ["comments", "likes", "wins", "payouts", "bugs", "notices"]) await removeAll(b, n, "uid", u.id);
     for (const side of ["from", "to"]) await removeAll(b, "follows", side, u.id);
     await removeAll(b, "claims", "name", u.name);
-    ["wallets/", "profiles/", "users/"].forEach(p => b.delete(db.doc(p + u.id))); b.delete(db.doc("names/" + u.name.toLowerCase()));
+    ["wallets/", "profiles/", "users/", "presence/"].forEach(p => b.delete(db.doc(p + u.id))); b.delete(db.doc("names/" + u.name.toLowerCase()));
     await b.commit();
   });
 });
 root.addEventListener("change", e => {
   if (e.target.tagName !== "SELECT") return;
   const id = e.target.closest("[data-id]").dataset.id, status = e.target.value;
-  run(async () => { const b = db.batch(); b.update(db.doc("users/" + id), { status }); b.set(db.doc("profiles/" + id), { status }, { merge: true }); await b.commit(); });
+  run(async () => { const b = db.batch(); b.update(db.doc("users/" + id), { status }); b.set(db.doc("profiles/" + id), { status }, { merge: true }); notice(b, id, statusText[status]); await b.commit(); });
 });
 let sx = 0, sy = 0;   // swipe left or right between panels
 root.addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });

@@ -347,6 +347,8 @@ main section.wallet{padding:0;overflow:hidden}.bal{padding:16px;color:#fff;backg
 .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px;max-height:230px;overflow-y:auto}
 main .grid button{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;padding:6px 0;border-radius:10px;background:none;color:var(--text);font-size:11px;text-transform:capitalize}
 main .grid button[aria-pressed=true]{background:#e0f2fe;box-shadow:inset 0 0 0 2px #1d9bf0}
+.on-dot{display:inline-block;width:10px;height:10px;margin-left:6px;border-radius:50%;background:#22c55e}.on-dot[hidden]{display:none}
+.adm{margin:0 0 0 6px;background:#fef3c7;color:#92400e}
 </style></head><body>
 <main><h1>My profile</h1><div class="box" id="auth"></div><div id="view"></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -455,7 +457,10 @@ function askName() {
 function authBox() {
   const chip = $("#acct"), box = $("#auth"), name = profile?.name;
   if (me) {
-    if (profile || loadError) $("#dlg").close(); box.hidden = !loadError;
+    if (profile || loadError) $("#dlg").close();
+    const limited = profile && profile.status !== "safe";
+    box.hidden = !loadError && !limited;
+    if (limited) box.innerHTML = `<b>Your account is ${esc(profile.status)}.</b> You can only message admins. <a href="profile.html?chat=system" style="color:#6d28d9;font-weight:700;text-decoration:underline">Appeal here</a>`;
     if (loadError) box.textContent = "Could not load your profile (" + loadError + "). Refresh the page.";
     chip.innerHTML = `<button class="chipbtn">${av(myColor)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
     chip.querySelector(".chipbtn").onclick = () => missing ? askName() : chip.querySelector(".menu").hidden ^= 1;
@@ -488,21 +493,52 @@ async function createAccount() {
   } catch (e) { msg(nice(e)); }
 }
 
+// ===== active / last seen =====
+let presence = {}, skew = 0, pinged = 0;
+function ping() {
+  if (!db || !me || !profile || document.visibilityState === "hidden" || Date.now() - pinged < 60000) return;
+  pinged = Date.now();
+  db.doc("presence/" + me.uid).set({ at: firebase.firestore.FieldValue.serverTimestamp() }).catch(() => { pinged = 0; });
+}
+const seenAt = id => presence[id]?.at?.toMillis?.() || 0;
+const isActive = id => seenAt(id) > 0 && Date.now() + skew - seenAt(id) < 240000;
+function ago(id) {
+  if (isActive(id)) return "Active now";
+  if (!seenAt(id)) return "";
+  const min = Math.floor((Date.now() + skew - seenAt(id)) / 60000);
+  return "Last seen " + (min < 60 ? min + " min ago" : min < 1440 ? Math.floor(min / 60) + " h ago" : Math.floor(min / 1440) + " d ago");
+}
+const dot = id => `<i class="on-dot" data-dot="${id}" ${isActive(id) ? "" : "hidden"} title="Active now"></i>`;
+const seenLine = (id, other = "") => `<small data-seen="${id}" data-other="${other}">${ago(id) || other}</small>`;
+function paintPresence() {
+  document.querySelectorAll("[data-dot]").forEach(e => e.hidden = !isActive(e.dataset.dot));
+  document.querySelectorAll("[data-seen]").forEach(e => e.textContent = ago(e.dataset.seen) || e.dataset.other || "");
+}
+function watchPresence() {
+  db.collection("presence").onSnapshot(q => {
+    presence = Object.fromEntries(q.docs.map(d => [d.id, d.data({ serverTimestamps: "estimate" })]));
+    if (me && seenAt(me.uid) && Date.now() - pinged < 10000) skew = seenAt(me.uid) - pinged;
+    paintPresence();
+  }, () => {});
+}
+const rank = (cards, a, b) => (!!cards[b].admin - !!cards[a].admin) || (isActive(b) - isActive(a)) || cards[a].name.localeCompare(cards[b].name);   // admins first
+setInterval(() => { ping(); paintPresence(); }, 60000);
+document.addEventListener("visibilitychange", ping);
+
 function start(callback) {
   onUser = callback || onUser;
   if (!ready) return authBox();
   firebase.initializeApp(firebaseConfig);
   auth = firebase.auth(); db = firebase.firestore();
   auth.onAuthStateChanged(u => {   // login is remembered on this device
-    me = u; profile = null; if (stop) stop();
+    me = u; profile = null; pinged = 0; if (stop) stop();
     authBox(); onUser();
     loadError = "";
     if (colorStop) colorStop(); colorStop = null; myColor = undefined;
     if (u) colorStop = db.doc("profiles/" + u.uid).onSnapshot(d => { myColor = d.data()?.color; authBox(); }, () => {});
     if (u) stop = db.doc("users/" + u.uid).onSnapshot({ includeMetadataChanges: true }, d => {
       profile = d.data() || null; missing = !d.exists && !d.metadata.fromCache;
-      if (profile?.status === "banned") { alert("This account has been shut down."); return auth.signOut(); }
-      authBox(); onUser();
+      authBox(); onUser(); ping();
       if (profile && !d.metadata.hasPendingWrites && !d.metadata.fromCache) syncPublic(u, profile);
       if (missing && !signingUp && !($("#dlg").open && $("#lo"))) askName();
     }, e => { loadError = e.code || e.message; authBox(); onUser(); });
@@ -511,10 +547,10 @@ function start(callback) {
 
 </script>
 <script>
-const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo in the same team" };
+const titles = {"1": "Win the Premier League title", "2": "Sign Messi and Ronaldo in the same team", "3": "Buy Santa", "4": "Reach a $100m portfolio", "5": "Reach a 90 OVR rating", "6": "First to reach 2030", "7": "Upgrade your stadium to level 5", "8": "Become a club chairman at any club", "9": "Win the league with Man United", "10": "Build a 90 OVR squad", "11": "Promote a League Two club to the Premier League", "12": "Reach the 2050 season"};
 const qs = new URLSearchParams(location.search), valid = v => /^[A-Za-z0-9]+$/.test(v || "") ? v : "";
 const viewId = valid(qs.get("u")), chatId = valid(qs.get("chat"));
-let wins = [], payouts = [], paypal = "", seen = 0, ppDraft = null, cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "", openColors = false;
+let notes = [], bugs = [], wins = [], payouts = [], paypal = "", seen = 0, ppDraft = null, cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "", openColors = false;
 
 const pic = id => `<img class="pfp" src="${nopic(cards[id]?.color)}" alt="Profile picture">`;
 const money = c => "$" + (c / 100).toFixed(2), MIN = 100;
@@ -522,15 +558,16 @@ const total = list => list.reduce((n, w) => n + w.cents, 0);
 const nameOf = id => cards[id] ? esc(cards[id].name) + (cards[id].verified ? badge : "") : "Deleted player";
 const fail = e => { problem = e.code || e.message; draw(); };
 const room = other => [me.uid, other].sort().join("_");
-const person = id => `<a class="item" href="profile.html?u=${id}"><img src="${nopic(cards[id]?.color)}" alt=""><div><b>${nameOf(id)}</b><small>View profile</small></div></a>`;
+const person = id => `<a class="item" href="profile.html?u=${id}"><img src="${nopic(cards[id]?.color)}" alt=""><div><b>${nameOf(id)}${cards[id]?.admin ? '<span class="pill adm">Admin</span>' : ""}${dot(id)}</b>${seenLine(id, "View profile")}</div></a>`;
 
 function watchPrivate() {
   if ((me?.uid || null) === privateUid) return;
-  stops.forEach(f => f()); stops = []; chats = []; messages = []; blocked = false; payouts = []; paypal = ""; seen = 0; ppDraft = null; privateUid = me?.uid || null;
+  stops.forEach(f => f()); stops = []; chats = []; messages = []; blocked = false; notes = []; payouts = []; paypal = ""; seen = 0; ppDraft = null; privateUid = me?.uid || null;
   if (!me) return;
   stops.push(db.collection("chats").where("members", "array-contains", me.uid).onSnapshot(q => {
     chats = q.docs.map(d => d.data({ serverTimestamps: "estimate" })).sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)); markRead(); draw();
   }, fail));
+  stops.push(db.collection("notices").where("uid", "==", me.uid).onSnapshot(q => { notes = q.docs.map(d => d.data({ serverTimestamps: "estimate" })); draw(); }, fail));
   stops.push(db.collection("payouts").where("uid", "==", me.uid).onSnapshot(q => { payouts = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, fail));
   stops.push(db.doc("wallets/" + me.uid).onSnapshot(d => { paypal = d.data()?.paypal || ""; seen = d.data({ serverTimestamps: "estimate" })?.seen?.toMillis() || 0; draw(); }, fail));
   const other = chatId === "system" ? "" : chatId || viewId;
@@ -557,6 +594,7 @@ function notices() {
     if (p.status === "paid") add(p.paidAt, `Your payout of ${sum} has been sent to ${p.paypal}. Please check your PayPal account to confirm.`);
     if (p.status === "rejected") add(p.rejectedAt, `Your withdrawal request of ${sum} was rejected. The money is back in your balance.`);
   });
+  notes.forEach(n => out.push({ at: ms(n.at), text: n.text }));
   return out.sort((a, b) => a.at - b.at);
 }
 const newNotices = () => notices().filter(n => n.at > seen).length;
@@ -567,12 +605,18 @@ function officialRow() {
   return `<a class="item${fresh ? " unread" : ""}" href="profile.html?chat=system"><img src="${nopic("black")}" alt=""><div><b>LKS SASKE${badge}</b><small>${esc(last.text)}</small></div>${fresh ? '<span class="dot" aria-label="Unread"></span>' : '<span class="state">Read</span>'}</a>`;
 }
 let marking = false;
+const admins = () => Object.keys(cards).filter(i => cards[i].admin && i !== me.uid);
+function appeal() {
+  if (!profile || profile.status === "safe") return "";
+  return admins().map(i => `<p><a class="viewp" href="profile.html?chat=${i}&appeal=1">Appeal to ${esc(cards[i].name)}</a></p>`).join("") || "<p>No admin is available here. Appeal on Discord.</p>";
+}
+const canMessage = id => profile?.status === "safe" || (!!profile && !!cards[id]?.admin);
 function drawOfficial(v) {
   const list = notices();
-  v.innerHTML = `<section><div class="item"><a href="profile.html"><b>←</b></a><img src="${nopic("black")}" alt=""><div><b>LKS SASKE${badge}</b><small>Automatic payout messages</small></div></div>
-    <div class="thread" id="thread">${list.map(n => `<div class="msg">${esc(n.text)}<small>${n.at ? new Date(n.at).toLocaleString() : "now"}</small></div>`).join("") || "<p>No messages yet.</p>"}</div></section>`;
+  v.innerHTML = `<section><div class="item"><a href="profile.html"><b>←</b></a><img src="${nopic("black")}" alt=""><div><b>LKS SASKE${badge}</b><small>Automatic messages</small></div></div>
+    <div class="thread" id="thread">${list.map(n => `<div class="msg">${esc(n.text)}<small>${n.at ? new Date(n.at).toLocaleString() : "now"}</small></div>`).join("") || "<p>No messages yet.</p>"}</div>${appeal()}</section>`;
   $("#thread").scrollTop = $("#thread").scrollHeight;
-  if (paypal && !marking && newNotices()) {
+  if (!marking && newNotices()) {
     marking = true;
     db.doc("wallets/" + me.uid).set({ seen: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}).then(() => marking = false);
   }
@@ -580,10 +624,11 @@ function drawOfficial(v) {
 function inbox(c) {
   const other = c.members.find(m => m !== me.uid), mine = c.from === me.uid, fresh = unread(c);
   const state = fresh ? '<span class="dot" aria-label="Unread"></span>' : `<span class="state">${!mine ? "Read" : ms(c.read?.[other]) >= ms(c.at) ? "Seen" : "Sent"}</span>`;
-  return `<a class="item${fresh ? " unread" : ""}" href="profile.html?chat=${other}"><img src="${nopic(cards[other]?.color)}" alt=""><div><b>${nameOf(other)}</b><small>${esc((mine ? "You: " : "") + c.last)}</small></div>${state}</a>`;
+  return `<a class="item${fresh ? " unread" : ""}" href="profile.html?chat=${other}"><img src="${nopic(cards[other]?.color)}" alt=""><div><b>${nameOf(other)}${dot(other)}${cards[other]?.status && cards[other].status !== "safe" ? ` <span class="pill bad">${esc(cards[other].status)}</span>` : ""}</b><small>${esc((mine ? "You: " : "") + c.last)}</small>${seenLine(other)}</div>${state}</a>`;
 }
 
-function draw() {
+function draw() { render(); paintPresence(); }
+function render() {
   if (!db) return;
   watchPrivate();
   const v = $("#view");
@@ -595,14 +640,19 @@ function draw() {
   if (!id) return v.innerHTML = "";
   const card = cards[id], own = id === me?.uid;
   if (!card) return v.innerHTML = `<section><p>${own ? "Setting up your profile..." : "Player not found."}</p></section>`;
-  if (card.status === "banned") return v.innerHTML = `<section><p>This account has been shut down.</p></section>`;
+  if (card.status === "banned" && !own) return v.innerHTML = `<section><p>This account has been shut down.</p></section>`;
+  if (own && profile?.status === "banned") {
+    v.innerHTML = `<section><h2>Your account is banned</h2><p>You can't like, comment, follow or withdraw. You can appeal to an admin.</p>${appeal()}</section>
+      <section><h3>Messages</h3>${officialRow() + chats.map(inbox).join("") || "<p>No messages yet.</p>"}</section>`;
+    return;
+  }
   const held = card.status === "suspended";
   const fans = follows.filter(f => f.to === id), following = follows.filter(f => f.from === id);
   const mine = wins.filter(w => w.uid === id);
   const isFan = me && fans.some(f => f.from === me.uid);
   const joined = card.joined ? card.joined.toDate().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "not recorded yet";
-  let html = `<section class="card"><div class="cover" style="background:${paint(card.color)}"></div><div class="who">${pic(id)}<h2>${nameOf(id)}</h2><p class="muted">Joined ${joined}</p>
-    <div class="stats"><button data-list="followers" aria-expanded="${openList === "followers"}"><b>${fans.length}</b>Followers</button><button data-list="following" aria-expanded="${openList === "following"}"><b>${following.length}</b>Following</button><div><b>${mine.length}</b>Claims</div></div>
+  let html = `<section class="card"><div class="cover" style="background:${paint(card.color)}"></div><div class="who">${pic(id)}<h2>${nameOf(id)}${dot(id)}</h2><p class="muted">Joined ${joined}</p><p class="muted">${seenLine(id)}</p>
+    <div class="stats"><button data-list="followers" aria-expanded="${openList === "followers"}"><b>${fans.length}</b>Followers</button><button data-list="following" aria-expanded="${openList === "following"}"><b>${following.length}</b>Following</button><div><b>${mine.filter(w => w.ch).length}</b>Claims</div></div>
     ${own ? colorPicker(COLORS[card.color] ? card.color : "purple") : ""}
     ${own ? "" : `<div class="row"><button data-follow class="${isFan ? "alt" : ""}">${isFan ? "Unfollow" : "Follow"}</button><button data-message>Message</button>${me && !card.admin ? `<button class="alt" data-block>${blocked ? "Unblock" : "Block"}</button>` : ""}</div>`}</div></section>`;
   if (openList) {
@@ -622,7 +672,9 @@ function draw() {
         ${payouts.length ? "<h3>Requests</h3>" : ""}${[...payouts].sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)).map(p => `<div class="item"><div><b>${money(p.status === "rejected" ? 0 : p.cents || total(mine.filter(w => w.payout === p.id)))}</b><small>${p.at ? p.at.toDate().toLocaleDateString("en-GB") : "sending"} to ${esc(p.paypal)}</small></div><span class="pill ${p.status === "rejected" ? "bad" : p.status === "pending" ? "" : "good"}">${esc(p.status)}</span></div>`).join("")}</div></section>`;
   }
   const tagOf = w => { const p = payouts.find(p => p.id === w.payout); return held ? "Paused" : !own || !w.payout ? money(w.cents) : p?.status === "paid" ? "Paid" : "Requested"; };
-  html += `<section><h3>Claimed challenges</h3>${mine.map(w => `<div class="item"><div><b>${titles[w.ch]}</b><small>${w.at ? w.at.toDate().toLocaleDateString("en-GB") : ""}</small></div><span class="pill ${held ? "bad" : "good"}">${tagOf(w)}</span></div>`).join("") || "<p>No claims yet.</p>"}</section>`;
+  html += `<section><h3>Claimed challenges</h3>${mine.filter(w => w.ch).map(w => `<div class="item"><div><b>${titles[w.ch]}</b><small>${w.at ? w.at.toDate().toLocaleDateString("en-GB") : ""}</small></div><span class="pill ${held ? "bad" : "good"}">${tagOf(w)}</span></div>`).join("") || "<p>No claims yet.</p>"}</section>`;
+  const fixed = bugs.filter(b => b.uid === id);
+  html += `<section><h3>Approved bugs (${fixed.length})</h3>${fixed.map(b => { const w = mine.find(w => w.id === "bug_" + b.id); return `<div class="item"><div><b style="white-space:pre-wrap">${esc(b.text)}</b><small>${b.at ? b.at.toDate().toLocaleDateString("en-GB") : ""}</small></div>${w ? `<span class="pill ${held ? "bad" : "good"}">${tagOf(w)}</span>` : ""}</div>`; }).join("") || "<p>No approved bugs yet.</p>"}</section>`;
   if (own) html += `<section><h3>Messages${chats.filter(unread).length + newNotices() ? ` (${chats.filter(unread).length + newNotices()} unread)` : ""}</h3>${officialRow() + chats.map(inbox).join("") || "<p>No messages yet.</p>"}</section>
     <section><h3>Find players</h3><input id="find" placeholder="Search by name"><div id="found" class="list"></div></section>`;
   else if (me) html += `<p><a href="profile.html"><b>← My profile</b></a></p>`;
@@ -637,15 +689,20 @@ const colorPicker = now => `<div class="picker2"><button class="current" data-co
 
 function found() {
   const q = search.trim().toLowerCase();
-  $("#found").innerHTML = Object.keys(cards).filter(id => id !== me.uid && cards[id].status !== "banned" && cards[id].name.toLowerCase().includes(q)).sort((a, b) => cards[a].name.localeCompare(cards[b].name)).map(id => person(id)).join("") || "<p>No players found.</p>";
+  $("#found").innerHTML = Object.keys(cards).filter(id => id !== me.uid && cards[id].status !== "banned" && cards[id].name.toLowerCase().includes(q)).sort((a, b) => rank(cards, a, b)).map(id => person(id)).join("") || "<p>No players found.</p>";
 }
 
+let appealFilled = false;
 function drawChat(v) {
   if (!me || chatId === me.uid) return v.innerHTML = me ? "" : "<p>Log in to read your messages.</p>";
   if (!$("#thread")) v.innerHTML = `<section><div class="item"><a href="profile.html"><b>←</b></a><img id="peerpic" alt=""><div><a id="peer" href="profile.html?u=${chatId}"></a></div></div>
-    <div class="thread" id="thread"></div><form class="write" id="send"><input id="text" maxlength="500" placeholder="Message" autocomplete="off"><button>Send</button></form></section>`;
+    <div class="thread" id="thread"></div><form class="write" id="send"><input id="text" maxlength="500" placeholder="Message" autocomplete="off"><button>Send</button></form><p id="limit" hidden>Your account is limited, so you can only message admins.</p></section>`;
   $("#peerpic").src = nopic(cards[chatId]?.color);
-  $("#peer").innerHTML = `<b>${nameOf(chatId)}</b>`;
+  $("#peer").innerHTML = `<b>${nameOf(chatId)}${dot(chatId)}</b>${seenLine(chatId)}`;
+  const can = !profile || canMessage(chatId);
+  $("#send").hidden = !can; $("#send").style.display = can ? "" : "none";
+  $("#limit").hidden = can;
+  if (qs.get("appeal") && !appealFilled && can) { appealFilled = true; $("#text").value = "Appeal: "; }
   const t = $("#thread");
   t.innerHTML = messages.map(m => `<div class="msg${m.from === me.uid ? " me" : ""}">${esc(m.text)}<small>${m.at ? m.at.toDate().toLocaleString() : "sending"}</small></div>`).join("") || "<p>Say hello</p>";
   const chat = chats.find(c => c.members.includes(chatId)), last = messages[messages.length - 1];
@@ -675,7 +732,7 @@ $("#view").addEventListener("click", e => {
     const ref = db.doc(`follows/${me.uid}_${viewId}`);
     (follows.some(f => f.from === me.uid && f.to === viewId) ? ref.delete() : ref.set({ from: me.uid, to: viewId })).catch(oops);
   }
-  if (b.hasAttribute("data-message") && allowed()) location.href = "profile.html?chat=" + viewId;
+  if (b.hasAttribute("data-message") && ((me && canMessage(viewId)) || allowed())) location.href = "profile.html?chat=" + viewId;
   if (b.hasAttribute("data-block") && me) {
     const ref = db.doc(`blocks/${me.uid}_${viewId}`);
     (blocked ? ref.delete() : ref.set({ from: me.uid, to: viewId })).catch(oops);
@@ -704,7 +761,7 @@ $("#view").addEventListener("submit", async e => {
     return db.doc("wallets/" + me.uid).set({ paypal: mail }, { merge: true }).then(() => { ppDraft = null; alert("PayPal email saved."); }).catch(err => alert("Not saved: " + err.code));
   }
   const input = $("#text"), text = input.value.trim();
-  if (!text || !allowed()) return;
+  if (!text || !(canMessage(chatId) || allowed())) return;
   input.value = "";
   const id = room(chatId), at = firebase.firestore.FieldValue.serverTimestamp(), b = db.batch();
   b.set(db.doc("chats/" + id), { members: id.split("_"), from: me.uid, last: text.slice(0, 80), at, read: { [me.uid]: at } }, { merge: true });
@@ -714,6 +771,8 @@ $("#view").addEventListener("submit", async e => {
 
 start(draw);
 if (ready) {
+  watchPresence();
+  db.collection("bugs").where("status", "==", "approved").onSnapshot(q => { bugs = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, fail);
   db.collection("wins").onSnapshot(q => { wins = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, fail);
   db.collection("profiles").onSnapshot(q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()]).filter(([, c]) => c.name)); draw(); }, fail);
   db.collection("follows").onSnapshot(q => { follows = q.docs.map(d => d.data()); draw(); }, fail);
