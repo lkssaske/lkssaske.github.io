@@ -384,6 +384,7 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
   try {
     const ref = db.doc("profiles/" + u.uid), s = await ref.get();
     if (!s.data()?.joined) await ref.set({ name: p.name, joined: firebase.firestore.Timestamp.fromDate(new Date(u.metadata.creationTime)), ...(!s.exists && { verified: false }) }, { merge: true });
+    if (!s.data()?.verified && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true }, { merge: true });   // admins get the check
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
 const av = n => `<span class="av">${esc((n || "?")[0].toUpperCase())}</span>`;
@@ -499,7 +500,7 @@ let claims = null;   // set from the admin page
 function row(c, reply) {
   const liked = me && c.likes.includes(me.uid) ? " on" : "";
   return `<div class="cm${reply ? " reply" : ""}${c.uid === OWNER ? " gold" : ""}">${av(c.name)}<div><div class="bubble"><a href="profile.html?u=${esc(c.uid)}"><b>${esc(c.name)}</b></a>${c.uid === OWNER || cards[c.uid]?.verified ? badge : ""}<p>${esc(c.text)}</p></div>
-  <small>${c.time ? c.time.toDate().toLocaleString() : "now"}</small><button class="mini${liked}" data-like="${c.id}">♥ ${c.likes.length}</button><button class="mini" data-reply="${c.id}">Reply</button>${isAdmin ? `<button class="mini" data-remove="${c.id}">Delete</button>` : ""}</div></div>`;
+  <small>${c.time ? c.time.toDate().toLocaleString() : "now"}</small><button class="mini${liked}" data-like="${c.id}">Like ${c.likes.length}</button><button class="mini" data-reply="${c.id}">Reply</button>${isAdmin ? `<button class="mini" data-remove="${c.id}">Delete</button>` : ""}</div></div>`;
 }
 
 function draw() {
@@ -512,8 +513,8 @@ function draw() {
     const box = s.querySelector(".comments"), typed = box.querySelector("input")?.value || "";
     const list = comments.filter(c => c.ch === ch), mine = likes.filter(l => l.ch === ch);
     const on = a => me && a ? " on" : "";
-    box.innerHTML = `<div class="actions"><button data-chlike class="${on(mine.some(l => l.uid === me?.uid))}">♥ Like <b>${mine.length}</b></button>
-      <button data-toggle aria-expanded="${!!open_[ch]}">💬 Comments <b>${list.length}</b></button></div>` + (!open_[ch] ? "" :
+    box.innerHTML = `<div class="actions"><button data-chlike class="${on(mine.some(l => l.uid === me?.uid))}">Like <b>${mine.length}</b></button>
+      <button data-toggle aria-expanded="${!!open_[ch]}">Comments <b>${list.length}</b></button></div>` + (!open_[ch] ? "" :
       (list.filter(c => !c.parent).map(c => row(c) + list.filter(r => r.parent === c.id).map(r => row(r, true)).join("")).join("") || "<p>No comments yet. Be the first.</p>")
       + (replyTo[ch] ? `<p class="replying">Replying to <b>${esc(replyTo[ch].name)}</b> <button class="mini" data-cancel>Cancel</button></p>` : "")
       + `<div class="write"><input maxlength="300" placeholder="Write a comment"><button data-post>Post</button></div>`);
