@@ -318,7 +318,8 @@ main .prize .pill{margin:0}
 #dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
 .vb{width:1.05em;height:1.05em;vertical-align:-.15em;margin-left:4px;flex:none}
 main h1{display:none}main section.card{padding:0;overflow:hidden}
-.cover{height:130px;background:radial-gradient(circle at 80% 30%,rgba(34,211,238,.6),transparent 55%),linear-gradient(135deg,#1b1033,#4c1d95 55%,#8b5cf6)}
+.cover{height:150px;background:linear-gradient(180deg,transparent 40%,rgba(27,16,51,.6)),url('https://images.unsplash.com/photo-1679391029864-d46f366a456b?auto=format&fit=crop&w=1000&q=60') center/cover,#2e1065}
+.item.unread b,.item.unread small{font-weight:900;color:var(--text)}.dot{flex:none;min-width:12px;height:12px;border-radius:50%;background:#1d9bf0}.item .state{flex:none;font-size:.8rem;color:var(--muted)}.receipt{align-self:flex-end;color:var(--muted);font-size:.8rem}
 .who{padding:0 18px 20px;text-align:center}.pfp{width:112px;height:112px;margin-top:-56px;border-radius:50%;border:5px solid #fff;background:#e5e0ef;box-shadow:var(--shadow);position:relative}
 .who h2{font:900 1.35rem Orbitron,sans-serif;margin-top:8px}.muted{color:var(--muted)}
 .stats{display:flex;justify-content:center;margin:14px 0;border-block:1px solid var(--border)}.stats div,main .stats button{flex:1;padding:10px;margin:0;min-width:0;border-radius:0;background:none;color:inherit;font:inherit}main .stats button[aria-expanded=true]{background:#f1e8ff}.list{max-height:360px;overflow-y:auto}.stats b{display:block;font:900 1.2rem Orbitron,sans-serif}
@@ -370,7 +371,7 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
   try {
     const ref = db.doc("profiles/" + u.uid), s = await ref.get();
     if (!s.data()?.joined) await ref.set({ name: p.name, joined: firebase.firestore.Timestamp.fromDate(new Date(u.metadata.creationTime)), ...(!s.exists && { verified: false }) }, { merge: true });
-    if (!s.data()?.verified && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true }, { merge: true });   // admins get the check
+    if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
 const av = n => `<span class="av">${esc((n || "?")[0].toUpperCase())}</span>`;
@@ -476,24 +477,40 @@ const titles = { 1: "Win the Premier League title", 2: "Sign Messi and Ronaldo i
 const NOPIC = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e4e0ea"/><circle cx="50" cy="39" r="18" fill="#a8a0b8"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z" fill="#a8a0b8"/></svg>');
 const qs = new URLSearchParams(location.search), valid = v => /^[A-Za-z0-9]+$/.test(v || "") ? v : "";
 const viewId = valid(qs.get("u")), chatId = valid(qs.get("chat"));
-let claims = [], cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, stops = [], problem = "", search = "", openList = "";
+let claims = [], cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "";
 
 const pic = () => `<img class="pfp" src="${NOPIC}" alt="No profile photo">`;
 const nameOf = id => cards[id] ? esc(cards[id].name) + (cards[id].verified ? badge : "") : "Deleted player";
 const fail = e => { problem = e.code || e.message; draw(); };
 const room = other => [me.uid, other].sort().join("_");
-const person = (id, line) => `<a class="item" href="profile.html?${line === undefined ? "u" : "chat"}=${id}"><img src="${NOPIC}" alt=""><div><b>${nameOf(id)}</b><small>${esc(line ?? "View profile")}</small></div></a>`;
+const person = id => `<a class="item" href="profile.html?u=${id}"><img src="${NOPIC}" alt=""><div><b>${nameOf(id)}</b><small>View profile</small></div></a>`;
 
 function watchPrivate() {
   if ((me?.uid || null) === privateUid) return;
   stops.forEach(f => f()); stops = []; chats = []; messages = []; blocked = false; privateUid = me?.uid || null;
   if (!me) return;
   stops.push(db.collection("chats").where("members", "array-contains", me.uid).onSnapshot(q => {
-    chats = q.docs.map(d => d.data()).sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)); draw();
+    chats = q.docs.map(d => d.data({ serverTimestamps: "estimate" })).sort((a, b) => (b.at?.seconds || 9e9) - (a.at?.seconds || 9e9)); markRead(); draw();
   }, fail));
   const other = chatId || viewId;
   if (other && other !== me.uid) stops.push(db.doc(`blocks/${me.uid}_${other}`).onSnapshot(d => { blocked = d.exists; draw(); }, fail));
   if (chatId && chatId !== me.uid) stops.push(db.collection(`chats/${room(chatId)}/messages`).orderBy("at").onSnapshot(q => { messages = q.docs.map(d => d.data()); draw(); }, fail));
+}
+
+const ms = t => t?.toMillis ? t.toMillis() : 0;
+const unread = c => c.from !== me.uid && ms(c.read?.[me.uid]) < ms(c.at);
+function markRead() {   // only while this chat is open and on screen
+  if (!me || !chatId || document.visibilityState === "hidden") return;
+  const c = chats.find(c => c.members.includes(chatId));
+  if (!c || !unread(c) || marked === ms(c.at)) return;
+  marked = ms(c.at);
+  db.doc("chats/" + room(chatId)).set({ read: { [me.uid]: firebase.firestore.FieldValue.serverTimestamp() } }, { merge: true }).catch(() => { marked = 0; });
+}
+document.addEventListener("visibilitychange", () => markRead());
+function inbox(c) {
+  const other = c.members.find(m => m !== me.uid), mine = c.from === me.uid, fresh = unread(c);
+  const state = fresh ? '<span class="dot" aria-label="Unread"></span>' : `<span class="state">${!mine ? "Read" : ms(c.read?.[other]) >= ms(c.at) ? "Seen" : "Sent"}</span>`;
+  return `<a class="item${fresh ? " unread" : ""}" href="profile.html?chat=${other}"><img src="${NOPIC}" alt=""><div><b>${nameOf(other)}</b><small>${esc((mine ? "You: " : "") + c.last)}</small></div>${state}</a>`;
 }
 
 function draw() {
@@ -526,7 +543,7 @@ function draw() {
       <p><b class="money balance">$${bal.toFixed(2)}</b></p><div class="bar"><i style="width:${Math.min(100, bal * 100)}%"></i></div><p>$1.00 minimum withdrawal</p></section>`;
   }
   html += `<section><h3>Claimed challenges</h3>${mine.map(c => `<div class="item"><div><b>${titles[c.id]}</b></div><span class="pill ${held ? "bad" : "good"}">${held ? "Paused" : "$0.10"}</span></div>`).join("") || "<p>No claims yet.</p>"}</section>`;
-  if (own) html += `<section><h3>Messages</h3>${chats.map(c => person(c.members.find(m => m !== me.uid), (c.from === me.uid ? "You: " : "") + c.last)).join("") || "<p>No messages yet.</p>"}</section>
+  if (own) html += `<section><h3>Messages${chats.some(unread) ? ` (${chats.filter(unread).length} unread)` : ""}</h3>${chats.map(inbox).join("") || "<p>No messages yet.</p>"}</section>
     <section><h3>Find players</h3><input id="find" placeholder="Search by name"><div id="found" class="list"></div></section>`;
   else if (me) html += `<p><a href="profile.html"><b>← My profile</b></a></p>`;
   const typing = document.activeElement?.id === "find";
@@ -547,6 +564,8 @@ function drawChat(v) {
   $("#peer").innerHTML = `<b>${nameOf(chatId)}</b>`;
   const t = $("#thread");
   t.innerHTML = messages.map(m => `<div class="msg${m.from === me.uid ? " me" : ""}">${esc(m.text)}<small>${m.at ? m.at.toDate().toLocaleString() : "sending"}</small></div>`).join("") || "<p>Say hello</p>";
+  const chat = chats.find(c => c.members.includes(chatId)), last = messages[messages.length - 1];
+  if (last?.from === me.uid && last.at) t.insertAdjacentHTML("beforeend", `<span class="receipt">${ms(chat?.read?.[chatId]) >= ms(last.at) ? "Seen" : "Sent"}</span>`);
   t.scrollTop = t.scrollHeight;
 }
 
@@ -581,7 +600,7 @@ $("#view").addEventListener("submit", async e => {
   if (!text || !allowed()) return;
   input.value = "";
   const id = room(chatId), at = firebase.firestore.FieldValue.serverTimestamp(), b = db.batch();
-  b.set(db.doc("chats/" + id), { members: id.split("_"), from: me.uid, last: text.slice(0, 80), at });
+  b.set(db.doc("chats/" + id), { members: id.split("_"), from: me.uid, last: text.slice(0, 80), at, read: { [me.uid]: at } }, { merge: true });
   b.set(db.collection(`chats/${id}/messages`).doc(), { from: me.uid, text, at });
   await b.commit().catch(err => { input.value = text; alert(err.code === "permission-denied" ? "You can't message this player." : "Not sent: " + err.code); });
 });

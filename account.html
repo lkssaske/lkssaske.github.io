@@ -356,7 +356,7 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
   try {
     const ref = db.doc("profiles/" + u.uid), s = await ref.get();
     if (!s.data()?.joined) await ref.set({ name: p.name, joined: firebase.firestore.Timestamp.fromDate(new Date(u.metadata.creationTime)), ...(!s.exists && { verified: false }) }, { merge: true });
-    if (!s.data()?.verified && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true }, { merge: true });   // admins get the check
+    if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
 const av = n => `<span class="av">${esc((n || "?")[0].toUpperCase())}</span>`;

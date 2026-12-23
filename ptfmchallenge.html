@@ -318,10 +318,12 @@ main .prize .pill{margin:0}
 #dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
 main .cm.reply{margin-left:42px}.cm.gold .bubble{background:#fef3c7;border:1px solid #f59e0b}.cm.gold .bubble b{color:#92400e}.cm.gold .av{background:#d97706}.replying{font-size:.95rem;margin:6px 0}
 .vb{width:1.05em;height:1.05em;vertical-align:-.15em;margin-left:4px;flex:none}
+main section.hero.banner{padding:64px 18px;background:linear-gradient(180deg,rgba(27,16,51,.45),rgba(46,16,101,.85)),url('https://images.unsplash.com/photo-1522778034537-20a2486be803?auto=format&fit=crop&w=1000&q=60') center/cover,#2e1065}main .banner h1,main .banner h1 span{color:#fff;-webkit-text-fill-color:#fff}
+#c1 .game-head{padding-top:80px;background:linear-gradient(180deg,rgba(27,16,51,.45),rgba(46,16,101,.85)),url('https://images.unsplash.com/photo-1708009716452-b15136aa2fc7?auto=format&fit=crop&w=1000&q=60') center/cover,#2e1065}#c2 .game-head{padding-top:80px;background:linear-gradient(180deg,rgba(27,16,51,.45),rgba(46,16,101,.85)),url('https://images.unsplash.com/photo-1679391029864-d46f366a456b?auto=format&fit=crop&w=1000&q=60') center/cover,#2e1065}
 </style></head><body>
 <main>
 <a class="sponsor-ad" style="display:block;max-width:300px" href="https://play.google.com/store/apps/details?id=com.lksinteractive.ptfm" target="_blank" rel="sponsored noopener"><small class="sponsor-label">Sponsored</small><img style="width:100%;border-radius:12px" src="ptfm.png" alt="PTFM game banner"></a>
-<section class="hero" style="display:block;text-align:center"><h1 style="margin:0">PTFM <span>Challenge</span></h1></section>
+<section class="hero banner" style="display:block;text-align:center"><h1 style="margin:0">PTFM <span>Challenge</span></h1></section>
 <div class="box" id="auth"></div>
 
 <section><h2>How to claim</h2><ul>
@@ -384,7 +386,7 @@ async function syncPublic(u, p) {   // public card: name + join date (no email, 
   try {
     const ref = db.doc("profiles/" + u.uid), s = await ref.get();
     if (!s.data()?.joined) await ref.set({ name: p.name, joined: firebase.firestore.Timestamp.fromDate(new Date(u.metadata.creationTime)), ...(!s.exists && { verified: false }) }, { merge: true });
-    if (!s.data()?.verified && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true }, { merge: true });   // admins get the check
+    if (!s.data()?.admin && (await db.doc("admins/" + u.uid).get().catch(() => null))?.exists) await ref.set({ name: p.name, verified: true, admin: true }, { merge: true });   // admins get the check and gold name
   } catch (e) { synced = ""; console.warn("Profile sync failed", e.code); }
 }
 const av = n => `<span class="av">${esc((n || "?")[0].toUpperCase())}</span>`;
@@ -494,12 +496,11 @@ function checkAdmin() {
 }
 const paused = name => Object.values(cards).some(c => c.name.toLowerCase() === name.toLowerCase() && c.status && c.status !== "safe");
 const open_ = {}, replyTo = {};
-const OWNER = "nwn6jaPUKgaOsYYU9sHZVitWnvk1";   // your comments show in gold
 let claims = null;   // set from the admin page
 
 function row(c, reply) {
   const liked = me && c.likes.includes(me.uid) ? " on" : "";
-  return `<div class="cm${reply ? " reply" : ""}${c.uid === OWNER ? " gold" : ""}">${av(c.name)}<div><div class="bubble"><a href="profile.html?u=${esc(c.uid)}"><b>${esc(c.name)}</b></a>${c.uid === OWNER || cards[c.uid]?.verified ? badge : ""}<p>${esc(c.text)}</p></div>
+  return `<div class="cm${reply ? " reply" : ""}${cards[c.uid]?.admin ? " gold" : ""}">${av(c.name)}<div><div class="bubble"><a href="profile.html?u=${esc(c.uid)}"><b>${esc(c.name)}</b></a>${cards[c.uid]?.verified ? badge : ""}<p>${esc(c.text)}</p></div>
   <small>${c.time ? c.time.toDate().toLocaleString() : "now"}</small><button class="mini${liked}" data-like="${c.id}">Like ${c.likes.length}</button><button class="mini" data-reply="${c.id}">Reply</button>${isAdmin ? `<button class="mini" data-remove="${c.id}">Delete</button>` : ""}</div></div>`;
 }
 
