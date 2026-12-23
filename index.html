@@ -1904,6 +1904,25 @@
 .av{width:32px;height:32px;border-radius:50%;flex:none}.vb{display:inline;width:1.05em;height:1.05em;vertical-align:-.15em;margin-left:4px}
 .on-dot{display:inline-block;width:10px;height:10px;margin-left:6px;border-radius:50%;background:#22c55e}.on-dot[hidden]{display:none}
 .adm{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;background:#fef3c7;color:#92400e}
+/* search row, players page, account button, message dot */
+.findrow{display:flex;gap:8px}.findrow input{flex:1;min-width:0}
+#findbtn,#pfound .more{font:600 13px Inter,system-ui,sans-serif;border:0;border-radius:99px;padding:8px 18px;background:#6d28d9;color:#fff;cursor:pointer}
+#pfound .more{width:100%;margin-top:10px}
+#all{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-width:100%;max-height:100%;margin:0;border:0;padding:0;background:#fff;color:#17102a;font:14px/1.5 Inter,system-ui,sans-serif}
+#all[open]{display:flex;flex-direction:column}
+#all header{padding:14px;border-bottom:1px solid rgba(91,33,182,.13)}#all .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}#all h2{font:900 1.1rem Orbitron,sans-serif}
+#all input,#all select{width:100%;font:inherit;font-size:16px;padding:10px 14px;border:1px solid rgba(124,58,237,.28);border-radius:99px;background:#fff;color:#17102a}
+#all button{font:600 13px Inter,system-ui,sans-serif;border:0;border-radius:99px;padding:8px 14px;background:#f6f2ff;color:#4c1d95;cursor:pointer;white-space:nowrap}#all button.on{background:#6d28d9;color:#fff}
+#all .filters{display:flex;gap:8px;overflow-x:auto;margin:10px 0}#all .count{display:block;margin-top:6px;color:#6f6682}
+#all .list{flex:1;overflow-y:auto;padding:0 14px 24px;overflow-wrap:anywhere}
+#all .in-wrap,#all header>*,#all .list>*{max-width:720px;margin-left:auto;margin-right:auto}
+.you{display:inline-block;margin-left:6px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:600;background:#6d28d9;color:#fff}
+#acct .chipbtn:not(.in){border:2px solid #7c3aed;min-height:46px;text-align:left;line-height:1.2}
+#acct .who{display:block;max-width:100px}#acct .who b,#acct .who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#acct .who small{color:#6d28d9;font-size:11px}
+#acct .face{position:relative;display:block}#acct .face .av{display:block}
+.red{display:inline-block;width:12px;height:12px;border-radius:50%;background:#ef4444;border:2px solid #fff}.red[hidden]{display:none}
+#acct .face .red{position:absolute;top:-3px;right:-3px}.menu .red{margin-left:8px;vertical-align:middle}
+
 /* likes and comments under each article card */
 .post{display:flex;flex-direction:column;min-width:0}.post>a{flex:1 0 auto}.mini-list .post>a{flex:none}
 .mini-list,.featured-grid,.articles-grid{align-items:start}
@@ -1911,7 +1930,7 @@
 .social .actions button{padding:7px 10px}.social .cm.reply{margin-left:28px}
 #acct{position:relative;margin-left:auto;margin-right:8px}
 .chipbtn{display:flex;align-items:center;gap:8px;min-height:38px;padding:4px 12px 4px 5px;border:1px solid rgba(91,33,182,.13);border-radius:99px;background:#fff;color:#17102a;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
-.chipbtn.in{padding:4px 18px;background:#6d28d9;color:#fff}.chipbtn span:last-child{max-width:90px;overflow:hidden;text-overflow:ellipsis}.chipbtn .av{width:28px;height:28px}
+.chipbtn.in{padding:4px 18px;background:#6d28d9;color:#fff}.chipbtn .av{width:28px;height:28px}
 .menu{position:absolute;right:0;top:46px;min-width:150px;background:#fff;border:1px solid rgba(91,33,182,.13);border-radius:12px;box-shadow:0 10px 28px rgba(76,29,149,.18);padding:6px;z-index:10}
 .menu[hidden]{display:none}.menu a,.menu button{display:block;width:100%;text-align:left;padding:10px;border:0;background:none;color:#17102a;text-decoration:none;font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
 #dlg{margin:auto;width:min(92vw,380px);padding:26px 22px;border:0;border-radius:20px;color:var(--text);box-shadow:0 30px 80px rgba(23,16,42,.35);font-family:Rajdhani,sans-serif}
@@ -1973,7 +1992,7 @@
   <main>
     <div class="container">
 
-      <section id="finder"><input id="pfind" type="search" placeholder="Search players" aria-label="Search players" autocomplete="off"><div id="pfound" hidden></div></section>
+      <section id="finder"><div class="findrow"><input id="pfind" type="search" placeholder="Search players" aria-label="Search players" autocomplete="off"><button type="button" id="findbtn">Find</button></div><div id="pfound" hidden></div></section>
       <div id="auth" hidden></div>
 
       <!-- HERO -->
@@ -2908,6 +2927,26 @@ function askName() {
   };
   if (!d.open) d.showModal();
 }
+// ===== red dot: unread private messages and account notices =====
+let chatDocs = [], notes = [], seenNotes = 0, unreadStops = [];
+const ms = t => t?.toMillis?.() || 0;
+function paintUnread() {
+  const unread = !!me && (chatDocs.some(c => c.from !== me.uid && ms(c.at) > ms(c.read?.[me.uid]))
+    || notes.some(n => ms(n.at || n.time) > seenNotes));
+  document.querySelectorAll("[data-unread]").forEach(e => { e.hidden = !unread; e.title = "New message"; });
+}
+function watchUnread(u) {
+  unreadStops.forEach(f => f()); unreadStops = []; chatDocs = []; notes = []; seenNotes = 0;
+  if (!u) return;
+  const est = { serverTimestamps: "estimate" }, oops = e => console.warn("Unread check failed", e.code);
+  let walletLoaded = false, pending = [];
+  unreadStops = [
+    db.collection("chats").where("members", "array-contains", u.uid).onSnapshot(q => { chatDocs = q.docs.map(d => d.data(est)); paintUnread(); }, oops),
+    db.doc("wallets/" + u.uid).onSnapshot(d => { seenNotes = ms(d.data(est)?.seen); walletLoaded = true; notes = pending; paintUnread(); }, oops),
+    db.collection("notices").where("uid", "==", u.uid).onSnapshot(q => { pending = q.docs.map(d => d.data(est)); if (walletLoaded) notes = pending; paintUnread(); }, oops)
+  ];
+}
+
 function authBox() {
   const chip = $("#acct"), box = $("#auth"), name = profile?.name;
   if (me) {
@@ -2916,7 +2955,8 @@ function authBox() {
     box.hidden = !loadError && !limited;
     if (limited) box.innerHTML = `<b>Your account is ${esc(profile.status)}.</b> You can only message admins. <a href="profile.html?chat=system" style="color:#6d28d9;font-weight:700;text-decoration:underline">Appeal here</a>`;
     if (loadError) box.textContent = "Could not load your profile (" + loadError + "). Refresh the page.";
-    chip.innerHTML = `<button class="chipbtn">${av(myColor)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
+    chip.innerHTML = `<button class="chipbtn" aria-label="My account"><span class="face">${av(myColor)}<i class="red" data-unread hidden></i></span><span class="who"><b>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</b><small>My account ▾</small></span></button><div class="menu" hidden><a href="profile.html">My profile<i class="red" data-unread hidden></i></a><button>Log out</button></div>`;
+    paintUnread();
     chip.querySelector(".chipbtn").onclick = () => missing ? askName() : chip.querySelector(".menu").hidden ^= 1;
     chip.querySelector(".menu button").onclick = () => auth.signOut();
   } else {
@@ -2972,7 +3012,7 @@ function watchPresence() {
   db.collection("presence").onSnapshot(q => {
     presence = Object.fromEntries(q.docs.map(d => [d.id, d.data({ serverTimestamps: "estimate" })]));
     if (me && seenAt(me.uid) && Date.now() - pinged < 10000) skew = seenAt(me.uid) - pinged;
-    paintPresence();
+    paintPresence(); drawAll();
   }, () => {});
 }
 const rank = (cards, a, b) => (!!cards[b].admin - !!cards[a].admin) || (isActive(b) - isActive(a)) || cards[a].name.localeCompare(cards[b].name);   // admins first
@@ -2985,7 +3025,7 @@ function start(callback) {
   firebase.initializeApp(firebaseConfig);
   auth = firebase.auth(); db = firebase.firestore();
   auth.onAuthStateChanged(u => {   // login is remembered on this device
-    me = u; profile = null; pinged = 0; if (stop) stop();
+    me = u; profile = null; pinged = 0; if (stop) stop(); watchUnread(u);
     authBox(); onUser();
     loadError = "";
     if (colorStop) colorStop(); colorStop = null; myColor = undefined;
@@ -3090,22 +3130,74 @@ document.addEventListener("click", e => {
   }
 });
 
-let finding = false;
+let finding = false, follows = [], wins = [], filter = "all";
+const visible = () => Object.keys(cards).filter(id => cards[id].status !== "banned");
+const person = (id, extra = "") => `<a class="pl" href="profile.html?u=${encodeURIComponent(id)}">${av(cards[id].color)}<div><b>${esc(cards[id].name)}</b>${cards[id].verified ? badge : ""}${cards[id].admin ? '<span class="pill adm">Admin</span>' : ""}${id === me?.uid ? '<span class="you">You</span>' : ""}${dot(id)}${seenLine(id)}${extra}</div></a>`;
 function drawFinder() {
   const box = $("#pfound"), q = $("#pfind").value.trim().toLowerCase();
   box.hidden = !finding;
   if (!finding) return;
-  box.innerHTML = Object.keys(cards).filter(id => id !== me?.uid && cards[id].status !== "banned" && cards[id].name.toLowerCase().includes(q))
-    .sort((a, b) => rank(cards, a, b)).map(id => `<a class="pl" href="profile.html?u=${encodeURIComponent(id)}">${av(cards[id].color)}<div><b>${esc(cards[id].name)}</b>${cards[id].verified ? badge : ""}${cards[id].admin ? '<span class="pill adm">Admin</span>' : ""}${dot(id)}${seenLine(id)}</div></a>`).join("") || "<p>No players found.</p>";
+  const found = visible().filter(id => id !== me?.uid && cards[id].name.toLowerCase().includes(q)).sort((a, b) => rank(cards, a, b));
+  box.innerHTML = (found.slice(0, 10).map(id => person(id)).join("") || "<p>No players found.</p>")
+    + (found.length > 10 ? `<button type="button" class="more" data-all>See all ${found.length} players</button>` : "");
 }
+
+document.body.insertAdjacentHTML("beforeend", `<dialog id="all" aria-label="Find players">
+  <header><div class="top"><h2>Find Players</h2><button type="button" data-shut>✕ Close</button></div>
+  <input id="aq" type="search" placeholder="Type a name" aria-label="Search all players" autocomplete="off">
+  <div class="filters">${[["all", "All"], ["online", "Online now"], ["verified", "Verified"], ["admins", "Admins"], ["following", "Following"]].map(([k, t]) => `<button type="button" data-f="${k}" class="${k === "all" ? "on" : ""}">${t}</button>`).join("")}</div>
+  <select id="asort" aria-label="Sort players"><option value="top">Sort: Admins and online first</option><option value="followers">Sort: Most followers</option><option value="wins">Sort: Most challenge wins</option><option value="new">Sort: Newest members</option><option value="seen">Sort: Recently active</option><option value="az">Sort: A to Z</option></select>
+  <small class="count" id="acount"></small></header><div class="list" id="alist"></div></dialog>`);
+function drawAll() {
+  if (!$("#all").open) return;
+  const q = $("#aq").value.trim().toLowerCase(), by = $("#asort").value, followers = {}, won = {}, mine = new Set();
+  follows.forEach(f => { followers[f.to] = (followers[f.to] || 0) + 1; if (f.from === me?.uid) mine.add(f.to); });
+  wins.forEach(w => won[w.uid] = (won[w.uid] || 0) + 1);
+  const joined = id => cards[id].joined?.toMillis?.() || 0, az = (a, b) => cards[a].name.localeCompare(cards[b].name);
+  const keep = { all: () => true, online: isActive, verified: id => cards[id].verified, admins: id => cards[id].admin, following: id => mine.has(id) }[filter];
+  const order = { top: (a, b) => rank(cards, a, b), followers: (a, b) => (followers[b] || 0) - (followers[a] || 0) || az(a, b), wins: (a, b) => (won[b] || 0) - (won[a] || 0) || az(a, b), new: (a, b) => joined(b) - joined(a) || az(a, b), seen: (a, b) => seenAt(b) - seenAt(a) || az(a, b), az }[by];
+  const found = visible().filter(id => cards[id].name.toLowerCase().includes(q) && keep(id)).sort(order);
+  const many = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  $("#acount").textContent = many(found.length, "player");
+  $("#alist").innerHTML = found.map(id => person(id, `<small>${many(followers[id] || 0, "follower")} · ${many(won[id] || 0, "win")}${joined(id) ? " · Joined " + new Date(joined(id)).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : ""}</small>`)).join("")
+    || (filter === "following" && !me ? "<p>Log in to see who you follow.</p>" : "<p>No players found.</p>");
+}
+function openAll() {
+  const d = $("#all");
+  if (d.open) return;
+  if (location.hash !== "#players") history.pushState({ players: true }, "", "#players");   // phone Back button closes the page
+  finding = false; drawFinder();
+  d.showModal(); drawAll();
+}
+function shutAll() {
+  $("#all").close();
+  if (history.state?.players) history.back();
+  else if (location.hash === "#players") history.replaceState(null, "", location.pathname + location.search);
+}
+$("#all [data-shut]").onclick = shutAll;
+$("#all").addEventListener("cancel", e => { e.preventDefault(); shutAll(); });
+$("#aq").oninput = $("#asort").onchange = () => { drawAll(); $("#alist").scrollTop = 0; };
+$("#all .filters").onclick = e => {
+  const b = e.target.closest("[data-f]");
+  if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll("#all [data-f]").forEach(x => x.classList.toggle("on", x === b));
+  drawAll(); $("#alist").scrollTop = 0;
+};
+window.addEventListener("popstate", () => location.hash === "#players" ? openAll() : $("#all").close());
+$("#findbtn").onclick = openAll;
+$("#pfound").onclick = e => { if (e.target.closest("[data-all]")) { e.stopPropagation(); $("#aq").value = $("#pfind").value; openAll(); } };
 $("#pfind").onfocus = $("#pfind").onclick = $("#pfind").oninput = () => { finding = true; drawFinder(); };
 document.addEventListener("click", e => { if (!e.target.closest("#finder")) { finding = false; drawFinder(); } });
 start(draw);
 draw();
 if (ready) {
   const oops = () => {};
-  db.collection("profiles").onSnapshot(q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()]).filter(([, c]) => c.name)); draw(); drawFinder(); }, oops);
+  db.collection("profiles").onSnapshot(q => { cards = Object.fromEntries(q.docs.map(d => [d.id, d.data()]).filter(([, c]) => c.name)); draw(); drawFinder(); drawAll(); }, oops);
+  db.collection("follows").onSnapshot(q => { follows = q.docs.map(d => d.data()); drawAll(); }, oops);
+  db.collection("wins").onSnapshot(q => { wins = q.docs.map(d => d.data()); drawAll(); }, oops);
   watchPresence();
+  if (location.hash === "#players") openAll();
   db.collection("comments").orderBy("time").onSnapshot(q => { comments = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); }, oops);
   db.collection("likes").onSnapshot(q => { likes = q.docs.map(d => d.data()); draw(); }, oops);
 }
