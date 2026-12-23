@@ -316,6 +316,7 @@ main .cm{display:flex;gap:10px;border:0;padding:8px 0}.bubble{background:#f6f2ff
 .balance{font-size:2.3rem;display:block;margin:4px 0 12px}main .bar{background:#dcfce7}main .bar i{background:#16a34a}
 main .prize .pill{margin:0}
 #dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
+main .cm.reply{margin-left:42px}.cm.gold .bubble{background:#fef3c7;border:1px solid #f59e0b}.cm.gold .bubble b{color:#92400e}.cm.gold .av{background:#d97706}.replying{font-size:.95rem;margin:6px 0}
 </style></head><body>
 <main>
 <a class="sponsor-ad" style="display:block;max-width:300px" href="https://play.google.com/store/apps/details?id=com.lksinteractive.ptfm" target="_blank" rel="sponsored noopener"><small class="sponsor-label">Sponsored</small><img style="width:100%;border-radius:12px" src="ptfm.png" alt="PTFM game banner"></a>
@@ -404,7 +405,7 @@ function openAuth(signup) {
 }
 function askName() {
   const d = $("#dlg");
-  d.innerHTML = `<h2>Choose your player name</h2><form><label>Name<input id="n" maxlength="20" required></label>
+  d.innerHTML = `<h2>Choose your player name</h2><p>Signed in as ${esc(me.email)}</p><form><label>Name<input id="n" maxlength="20" required></label>
   <button class="go">Save name</button></form><button class="link" id="lo">Log out</button><p id="msg" role="status"></p>`;
   $("#lo").onclick = () => { d.close(); auth.signOut(); };
   d.querySelector("form").onsubmit = async ev => {
@@ -412,9 +413,10 @@ function askName() {
     const name = $("#n").value.trim().replace(/\s+/g, " "), key = name.toLowerCase();
     if (!/^[^\/"\\]{3,20}$/.test(name)) return msg("Name must be 3-20 characters, without / \\ or double quotes.");
     try {
-      if ((await db.doc("names/" + key).get()).exists) return msg("That name already exists, try another name.");
+      const taken = await db.doc("names/" + key).get();
+      if (taken.exists && taken.data().uid !== me.uid) return msg("That name belongs to a different login. Log out and sign in the way you first created it.");
       const b = db.batch();
-      b.set(db.doc("names/" + key), { uid: me.uid });
+      if (!taken.exists) b.set(db.doc("names/" + key), { uid: me.uid });
       b.set(db.doc("users/" + me.uid), { name, email: me.email, status: "safe", paid: 0 });
       await b.commit();
       d.close();
@@ -478,8 +480,15 @@ function start(callback) {
 </script>
 <script>
 let comments = [], likes = [];
-const open_ = {};
+const open_ = {}, replyTo = {};
+const OWNER = "nwn6jaPUKgaOsYYU9sHZVitWnvk1";   // your comments show in gold
 const claims = { 1: claim1, 2: claim2 };
+
+function row(c, reply) {
+  const liked = me && c.likes.includes(me.uid) ? " on" : "";
+  return `<div class="cm${reply ? " reply" : ""}${c.uid === OWNER ? " gold" : ""}">${av(c.name)}<div><div class="bubble"><b>${esc(c.name)}</b><p>${esc(c.text)}</p></div>
+  <small>${c.time ? c.time.toDate().toLocaleString() : "now"}</small><button class="mini${liked}" data-like="${c.id}">♥ ${c.likes.length}</button><button class="mini" data-reply="${c.id}">Reply</button></div></div>`;
+}
 
 function draw() {
   document.querySelectorAll("section[data-ch]").forEach(s => {
@@ -491,8 +500,8 @@ function draw() {
     const on = a => me && a ? " on" : "";
     box.innerHTML = `<div class="actions"><button data-chlike class="${on(mine.some(l => l.uid === me?.uid))}">♥ Like <b>${mine.length}</b></button>
       <button data-toggle aria-expanded="${!!open_[ch]}">💬 Comments <b>${list.length}</b></button></div>` + (!open_[ch] ? "" :
-      (list.map(c => `<div class="cm">${av(c.name)}<div><div class="bubble"><b>${esc(c.name)}</b><p>${esc(c.text)}</p></div>
-        <small>${c.time ? c.time.toDate().toLocaleString() : "now"}</small><button class="mini${on(c.likes.includes(me?.uid))}" data-like="${c.id}">♥ ${c.likes.length}</button></div></div>`).join("") || "<p>No comments yet. Be the first.</p>")
+      (list.filter(c => !c.parent).map(c => row(c) + list.filter(r => r.parent === c.id).map(r => row(r, true)).join("")).join("") || "<p>No comments yet. Be the first.</p>")
+      + (replyTo[ch] ? `<p class="replying">Replying to <b>${esc(replyTo[ch].name)}</b> <button class="mini" data-cancel>Cancel</button></p>` : "")
       + `<div class="write"><input maxlength="300" placeholder="Write a comment"><button data-post>Post</button></div>`);
     if (open_[ch]) box.querySelector("input").value = typed;
   });
@@ -515,8 +524,10 @@ async function post(section) {
   const n = [1, 2, 3].find(n => !comments.some(c => c.id === `${me.uid}_${day}_${n}`));
   if (!n) return alert("You've used your 3 comments for today.");
   input.value = "";
+  const ch = +section.dataset.ch, parent = replyTo[ch]?.id;
+  delete replyTo[ch];
   await db.doc(`comments/${me.uid}_${day}_${n}`).set({
-    uid: me.uid, name: profile.name, ch: +section.dataset.ch, n, text, likes: [],
+    uid: me.uid, name: profile.name, ch: +section.dataset.ch, n, text, likes: [], ...(parent && { parent }),
     time: firebase.firestore.FieldValue.serverTimestamp()
   }).catch(e => { input.value = text; alert("Comment not posted: " + e.message); });
 }
@@ -527,6 +538,12 @@ document.addEventListener("click", e => {
   const s = b.closest("section"), ch = +s.dataset.ch;
   if (b.hasAttribute("data-toggle")) { open_[ch] = !open_[ch]; draw(); }
   if (b.hasAttribute("data-post")) post(s);
+  if (b.hasAttribute("data-cancel")) { delete replyTo[ch]; draw(); }
+  if (b.dataset.reply && allowed()) {
+    const c = comments.find(c => c.id === b.dataset.reply);
+    replyTo[ch] = { id: c.parent || c.id, name: c.name };
+    draw(); s.querySelector("input").focus();
+  }
   if (b.hasAttribute("data-chlike") && allowed()) {
     const ref = db.doc(`likes/${ch}_${me.uid}`);
     likes.some(l => l.ch === ch && l.uid === me.uid) ? ref.delete() : ref.set({ ch, uid: me.uid });

@@ -369,7 +369,7 @@ function openAuth(signup) {
 }
 function askName() {
   const d = $("#dlg");
-  d.innerHTML = `<h2>Choose your player name</h2><form><label>Name<input id="n" maxlength="20" required></label>
+  d.innerHTML = `<h2>Choose your player name</h2><p>Signed in as ${esc(me.email)}</p><form><label>Name<input id="n" maxlength="20" required></label>
   <button class="go">Save name</button></form><button class="link" id="lo">Log out</button><p id="msg" role="status"></p>`;
   $("#lo").onclick = () => { d.close(); auth.signOut(); };
   d.querySelector("form").onsubmit = async ev => {
@@ -377,9 +377,10 @@ function askName() {
     const name = $("#n").value.trim().replace(/\s+/g, " "), key = name.toLowerCase();
     if (!/^[^\/"\\]{3,20}$/.test(name)) return msg("Name must be 3-20 characters, without / \\ or double quotes.");
     try {
-      if ((await db.doc("names/" + key).get()).exists) return msg("That name already exists, try another name.");
+      const taken = await db.doc("names/" + key).get();
+      if (taken.exists && taken.data().uid !== me.uid) return msg("That name belongs to a different login. Log out and sign in the way you first created it.");
       const b = db.batch();
-      b.set(db.doc("names/" + key), { uid: me.uid });
+      if (!taken.exists) b.set(db.doc("names/" + key), { uid: me.uid });
       b.set(db.doc("users/" + me.uid), { name, email: me.email, status: "safe", paid: 0 });
       await b.commit();
       d.close();
