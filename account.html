@@ -311,7 +311,7 @@ main button.mini{min-height:28px;padding:2px 12px;font-size:.85rem;margin-left:1
 main .actions button.on,main button.mini.on{background:#fde7f1;color:#be185d}
 main .cm{display:flex;gap:10px;border:0;padding:8px 0}.bubble{background:#f6f2ff;border-radius:4px 14px 14px 14px;padding:8px 14px;margin-bottom:4px}
 .write{display:flex;gap:8px;align-items:center}main .write input{flex:1;min-width:0;margin:0;border-radius:99px}main .write button{margin:0}
-#dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google b{color:#4285f4;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
+#dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
 </style></head><body>
 <main><h1>Manage accounts</h1><div class="box" id="auth"></div><div id="list"></div></main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -324,7 +324,7 @@ const firebaseConfig = { apiKey: "AIzaSyAZB-CkeTvNkiFCLAAZvx3fcnin12LmdiA", auth
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const ready = firebaseConfig.apiKey !== "PASTE";
-let auth, db, me = null, profile = null, onUser = () => {}, stop;
+let loadError = "", missing = false, signingUp = false, auth, db, me = null, profile = null, onUser = () => {}, stop;
 
 document.head.insertAdjacentHTML("beforeend", '<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">');
 document.body.insertAdjacentHTML("afterbegin", "<div id=\"progress-bar\"></div>\n\n  <nav class=\"navbar\">\n    <a href=\"index.html\" class=\"nav-logo\">LKS SASKE</a>\n    <ul class=\"nav-links\">\n      <li><a href=\"index.html\">Home</a></li>\n      <li><a href=\"challenge.html\">Challenges</a></li>\n      <li><a href=\"ptfmchallenge.html\">PTFM</a></li>\n<li><a href=\"profile.html\">My profile</a></li>\n<li><a href=\"About.html\">About</a></li>\n      <li><a href=\"https://youtube.com/@lks_saske.?si=UcuZfV2FPUeSvwaa\" target=\"_blank\" rel=\"noopener\">YouTube</a></li>\n      <li><a href=\"PRIVACY POLICY .html\">Privacy</a></li>\n    </ul>\n    <div class=\"hamburger\" id=\"hamburger\" role=\"button\" aria-label=\"Menu\"><span></span><span></span><span></span></div>\n  </nav>\n  <div class=\"mobile-menu\" id=\"mobileMenu\">\n    <a href=\"index.html\">Home</a>\n    <a href=\"challenge.html\">Challenges</a>\n    <a href=\"ptfmchallenge.html\">PTFM</a>\n<a href=\"profile.html\">My profile</a>\n<a href=\"About.html\">About Us</a>\n    <a href=\"https://youtube.com/@lks_saske.?si=UcuZfV2FPUeSvwaa\" target=\"_blank\" rel=\"noopener\">YouTube</a>\n    <a href=\"PRIVACY POLICY .html\">Privacy Policy</a>\n  </div>\n\n  ");
@@ -338,18 +338,20 @@ const msg = t => { const m = $("#msg"); if (m) m.textContent = t; };
 const nice = e => ({
   "auth/email-already-in-use": "That email already has an account.",
   "auth/weak-password": "Use at least 6 characters for the password.",
-  "auth/invalid-credential": "Wrong email or password.",
+  "auth/invalid-credential": "Incorrect password. Check your email too, or tap Forgot password.",
+  "auth/wrong-password": "Incorrect password. Check your email too, or tap Forgot password.",
+  "auth/invalid-login-credentials": "Incorrect password. Check your email too, or tap Forgot password.",
   "auth/invalid-email": "Check the email address.",
   "auth/popup-blocked": "Allow pop-ups for this site, then try again.",
   "auth/unauthorized-domain": "This website is not in Firebase Authorized domains yet."
-}[e.code] || e.message);
+}[e.code] || (/INVALID_LOGIN_CREDENTIALS/.test(e.message) ? "Incorrect password. Check your email too, or tap Forgot password." : e.message));
 
 const av = n => `<span class="av">${esc((n || "?")[0].toUpperCase())}</span>`;
 function openAuth(signup) {
   const d = $("#dlg");
   d.innerHTML = `<button class="x" aria-label="Close">✕</button><h2>${signup ? "Create your account" : "Welcome back"}</h2>
   <div class="tabs"><button data-t="0" class="${signup ? "" : "on"}">Log in</button><button data-t="1" class="${signup ? "on" : ""}">Sign up</button></div>
-  <button class="google"><b>G</b> Continue with Google</button><p class="or">or use email</p>
+  <button class="google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google</button><p class="or">or use email</p>
   <form>${signup ? '<label>Name<input id="n" maxlength="20" autocomplete="username" required></label>' : ""}
   <label>Email<input id="e" type="email" autocomplete="email" required></label>
   <label>Password<input id="p" type="password" minlength="6" required></label>
@@ -372,8 +374,8 @@ function askName() {
   $("#lo").onclick = () => { d.close(); auth.signOut(); };
   d.querySelector("form").onsubmit = async ev => {
     ev.preventDefault();
-    const name = $("#n").value.trim(), key = name.toLowerCase();
-    if (!/^[A-Za-z0-9_.]{3,20}$/.test(name)) return msg("Name: 3-20 letters, numbers, _ or . (no spaces).");
+    const name = $("#n").value.trim().replace(/\s+/g, " "), key = name.toLowerCase();
+    if (!/^[^\/"\\]{3,20}$/.test(name)) return msg("Name must be 3-20 characters, without / \\ or double quotes.");
     try {
       if ((await db.doc("names/" + key).get()).exists) return msg("That name already exists, try another name.");
       const b = db.batch();
@@ -388,9 +390,10 @@ function askName() {
 function authBox() {
   const chip = $("#acct"), box = $("#auth"), name = profile?.name;
   if (me) {
-    $("#dlg").close(); box.hidden = true;
-    chip.innerHTML = `<button class="chipbtn">${av(name)}<span>${esc(name || "...")}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
-    chip.querySelector(".chipbtn").onclick = () => !profile && me.providerData[0]?.providerId === "google.com" ? askName() : chip.querySelector(".menu").hidden ^= 1;
+    if (profile || loadError) $("#dlg").close(); box.hidden = !loadError;
+    if (loadError) box.textContent = "Could not load your profile (" + loadError + "). Refresh the page.";
+    chip.innerHTML = `<button class="chipbtn">${av(name)}<span>${esc(name || (missing ? "Set name" : loadError ? "Error" : "Loading"))}</span></button><div class="menu" hidden><a href="profile.html">My profile</a><button>Log out</button></div>`;
+    chip.querySelector(".chipbtn").onclick = () => missing ? askName() : chip.querySelector(".menu").hidden ^= 1;
     chip.querySelector(".menu button").onclick = () => auth.signOut();
   } else {
     chip.innerHTML = '<button class="chipbtn in">Log in</button>';
@@ -402,10 +405,14 @@ function authBox() {
 }
 
 async function signUp() {
+  signingUp = true;
+  try { await createAccount(); } finally { signingUp = false; }
+}
+async function createAccount() {
   if (!ready) return msg("Accounts are not switched on yet.");
-  const name = $("#n").value.trim(), key = name.toLowerCase();
+  const name = $("#n").value.trim().replace(/\s+/g, " "), key = name.toLowerCase();
   const email = $("#e").value.trim(), pass = $("#p").value;
-  if (!/^[A-Za-z0-9_.]{3,20}$/.test(name)) return msg("Name: 3-20 letters, numbers, _ or . (no spaces).");
+  if (!/^[^\/"\\]{3,20}$/.test(name)) return msg("Name must be 3-20 characters, without / \\ or double quotes.");
   try {
     if ((await db.doc("names/" + key).get()).exists) return msg("That name already exists, try another name.");
     const { user } = await auth.createUserWithEmailAndPassword(email, pass);
@@ -424,8 +431,12 @@ function start(callback) {
   auth.onAuthStateChanged(u => {   // login is remembered on this device
     me = u; profile = null; if (stop) stop();
     authBox(); onUser();
-    if (u) stop = db.doc("users/" + u.uid).onSnapshot(d => { profile = d.data() || null; authBox(); onUser();
-      if (!profile && !d.metadata.fromCache && u.providerData[0]?.providerId === "google.com") askName(); });
+    loadError = "";
+    if (u) stop = db.doc("users/" + u.uid).onSnapshot({ includeMetadataChanges: true }, d => {
+      profile = d.data() || null; missing = !d.exists && !d.metadata.fromCache;
+      authBox(); onUser();
+      if (missing && !signingUp && !($("#dlg").open && $("#lo"))) askName();
+    }, e => { loadError = e.code || e.message; authBox(); onUser(); });
   });
 }
 
