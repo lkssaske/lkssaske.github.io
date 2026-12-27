@@ -739,7 +739,7 @@ async function post(section) {
   const input = section.querySelector("input"), text = input.value.trim();
   if (!allowed() || !text) return;
   const d = new Date(), day = `${d.getUTCFullYear()}_${d.getUTCMonth() + 1}_${d.getUTCDate()}`;
-  const n = [1, 2, 3].find(n => !comments.some(c => c.id === `${me.uid}_${day}_${n}`));
+  const n = isAdmin ? Date.now() : [1, 2, 3].find(n => !comments.some(c => c.id === `${me.uid}_${day}_${n}`));
   if (!n) return alert("You've used your 3 comments for today.");
   input.value = "";
   const ch = +section.dataset.ch, parent = replyTo[ch]?.id;
