@@ -338,6 +338,7 @@ main button.mini{font-size:12px;min-height:26px}.nav-logo{font-size:15px}.navbar
 main section.game .game-head{padding:0 0 14px}
 main section.game .game-head::before{content:"";display:block;height:90px;margin-bottom:14px;background:url('ptfmcc.webp') center/100% 100%}
 main section.game .game-head>*{margin-left:16px;margin-right:16px}
+.claimbtn{width:100%;margin-top:10px}.claimbtn:disabled{opacity:.55;cursor:default}.reqacts{display:flex;gap:8px;margin-top:8px}
 </style></head><body>
 <main>
 <section id="finder"><input id="pfind" type="search" placeholder="Search players" aria-label="Search players" autocomplete="off"><div id="pfound" class="list" hidden></div></section>
@@ -345,9 +346,12 @@ main section.game .game-head>*{margin-left:16px;margin-right:16px}
 <div class="ptfm-cover"><img src="ptfmcc.webp" alt="PTFM Challenge" width="1280" height="720"></div>
 <div class="box" id="auth"></div>
 
+<section id="inbox" hidden><h2>Claim requests</h2><div id="reqlist" class="list"></div></section>
+
 <section><h2>How to claim</h2><ul>
 <li>To claim a challenge you must join <a href="https://discord.gg/bqjakfAh7D" target="_blank" rel="noopener">our Discord</a> or <a href="https://chat.whatsapp.com/CtMo8A6i4EmC78SoEA16TE?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener">our WhatsApp group</a>.</li>
 <li>Screenshots must be submitted on either Discord or WhatsApp.</li>
+<li>After sending your screenshots, press Claim on the challenge so an admin can verify it.</li>
 <li>You must have the <a href="https://play.google.com/store/apps/details?id=com.lksinteractive.ptfm" target="_blank" rel="noopener">latest game version</a>.</li>
 <li>Using mods will get your account banned or suspended and all your earnings blocked.</li>
 <li>Using AI to generate images will get your account banned.</li>
@@ -412,6 +416,11 @@ main section.game .game-head>*{margin-left:16px;margin-right:16px}
 <section class="game" data-ch="12" id="c12"><div class="game-head"><span class="tag">Challenge 12</span><h2>Reach the 2050 season</h2></div><div class="game-body">
 <div class="prize"><div><small>Cash prize</small><span class="money">$5.00</span></div><span class="pill state">Unclaimed</span></div>
 <h3>Proof needed</h3><ul><li>Screenshot of the start and end of the season</li><li>Screenshot of your manager history page at the start of your 2029, 2032 and 2041 careers</li><li>Screenshot of your manager history screen in 2029, 2032 and 2041</li><li>Screenshot of your homepage</li><li>Screenshot of your portfolio</li><li>Screenshot of your manager screen</li></ul>
+<div class="comments"></div></div></section>
+
+<section class="game" data-ch="13" id="c13"><div class="game-head"><span class="tag">Challenge 13</span><h2>Make 3 long-form YouTube videos</h2></div><div class="game-body">
+<div class="prize"><div><small>Cash prize</small><span class="money">$0.40</span></div><span class="pill state">Unclaimed</span></div>
+<h3>Proof needed</h3><ul><li>Screenshots of the 3 videos</li><li>Screenshot proving you own the channel</li><li>Each video must have at least 100 views to qualify</li></ul>
 <div class="comments"></div></div></section>
 
 <section id="bugs"><h2>Report bugs · $0.10 per approved bug</h2>
@@ -625,7 +634,68 @@ function checkAdmin() {
 }
 const paused = name => Object.values(cards).some(c => c.name.toLowerCase() === name.toLowerCase() && c.status && c.status !== "safe");
 const open_ = {}, replyTo = {};
-let claims = null;   // set from the admin page
+let claims = null;   // winners, set when an admin verifies a request
+let requests = [], reqStop = null, reqFor = "", sending = {};
+
+// Admins listen to every request, players only to their own
+function watchRequests() {
+  const key = me ? me.uid + isAdmin : "";
+  if (!db || key === reqFor) return;
+  reqFor = key; requests = [];
+  if (reqStop) reqStop(); reqStop = null;
+  if (!me) return;
+  const col = db.collection("claimRequests");
+  reqStop = (isAdmin ? col : col.where("uid", "==", me.uid)).onSnapshot(
+    q => { requests = q.docs.map(d => ({ id: d.id, ...d.data() })); draw(); },
+    e => { $("#reqlist").textContent = "Could not load requests: " + e.code; });
+}
+
+function drawClaim(s, ch, who) {
+  let btn = s.querySelector(".claimbtn");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.className = "claimbtn"; btn.dataset.claim = "";
+    s.querySelector(".comments").before(btn);
+  }
+  const r = me && requests.find(r => r.uid === me.uid && r.ch === ch);
+  btn.hidden = !!who;
+  btn.disabled = !claims || !!sending[ch] || r?.status === "pending";
+  btn.textContent = sending[ch] ? "Sending..." : r?.status === "pending" ? "Waiting for admin review" : r?.status === "rejected" ? "Rejected. Claim again" : "Claim challenge";
+}
+
+async function sendClaim(s, ch) {
+  if (!allowed() || sending[ch]) return;
+  const title = s.querySelector("h2").textContent;
+  if (!confirm(`Claim "${title}"? Send your screenshots on Discord or WhatsApp first.`)) return;
+  sending[ch] = true; draw();
+  await db.doc(`claimRequests/${ch}_${me.uid}`).set({
+    uid: me.uid, name: profile.name, ch, title, status: "pending",
+    at: firebase.firestore.FieldValue.serverTimestamp()
+  }).catch(e => alert("Claim not sent: " + e.code));
+  delete sending[ch]; draw();
+}
+
+function drawInbox() {
+  $("#inbox").hidden = !isAdmin;
+  if (!isAdmin) return;
+  const list = requests.filter(r => r.status === "pending").sort((a, b) => (a.at?.seconds || 9e9) - (b.at?.seconds || 9e9));
+  $("#reqlist").innerHTML = list.map(r => `<div class="bugrow"><a href="profile.html?u=${esc(r.uid)}"><b>${esc(r.name)}</b></a><p>${esc(r.name)} claims challenge ${esc(r.ch)}: ${esc(r.title)}</p><small>${r.at ? r.at.toDate().toLocaleString() : "now"}</small>
+    <div class="reqacts"><button data-verdict="approved" data-id="${esc(r.id)}">Verify</button><button data-verdict="rejected" data-id="${esc(r.id)}">Reject</button></div></div>`).join("") || "<p>No pending claims.</p>";
+}
+
+$("#inbox").addEventListener("click", e => {
+  const b = e.target.closest("button[data-verdict]");
+  if (!b) return;
+  const r = requests.find(r => r.id === b.dataset.id), status = b.dataset.verdict;
+  if (!r) return;
+  if (status === "approved" && !claims) return alert("Claims are still loading.");
+  if (status === "approved" && claims[r.ch]) return alert("This challenge is already claimed by " + claims[r.ch] + ". Reject this request.");
+  if (!confirm(`${status === "approved" ? "Verify" : "Reject"} ${r.name} for challenge ${r.ch}?`)) return;
+  const batch = db.batch();
+  batch.update(db.doc("claimRequests/" + r.id), { status });
+  if (status === "approved") batch.set(db.doc("claims/" + r.ch), { name: r.name, uid: r.uid }, { merge: true });
+  batch.commit().catch(err => alert("Not saved: " + err.code));
+});
 
 function row(c, reply) {
   const liked = me && c.likes.includes(me.uid) ? " on" : "";
@@ -635,11 +705,14 @@ function row(c, reply) {
 
 function draw() {
   checkAdmin();
+  watchRequests();
+  drawInbox();
   document.querySelectorAll("section[data-ch]").forEach(s => {
     const ch = +s.dataset.ch, who = (claims?.[ch] || "").trim(), tag = s.querySelector(".state");
     tag.textContent = !claims ? "Checking..." : who ? (paused(who) ? "Paused: " : "Claimed by ") + who : "Unclaimed";
     tag.classList.toggle("good", !!who && !paused(who));
     tag.classList.toggle("bad", !!who && paused(who));
+    drawClaim(s, ch, who);
     const box = s.querySelector(".comments"), typed = box.querySelector("input")?.value || "";
     const list = comments.filter(c => c.ch === ch), mine = likes.filter(l => l.ch === ch);
     const on = a => me && a ? " on" : "";
@@ -655,7 +728,7 @@ function draw() {
 function allowed() {
   if (profile?.status === "safe") return true;
   if (!me) openAuth();
-  else if (profile) alert("Your account is " + profile.status + ", so it can't like or comment.");
+  else if (profile) alert("Your account is " + profile.status + ", so it can't like, comment or claim.");
   else if (loadError) alert("Could not load your profile: " + loadError);
   else if (missing) askName();
   else alert("Your profile is still loading. Try again in a few seconds.");
@@ -688,6 +761,7 @@ document.addEventListener("click", e => {
   }
   if (b.hasAttribute("data-toggle")) { open_[ch] = !open_[ch]; draw(); }
   if (b.hasAttribute("data-post")) post(s);
+  if (b.hasAttribute("data-claim")) sendClaim(s, ch);
   if (b.hasAttribute("data-cancel")) { delete replyTo[ch]; draw(); }
   if (b.dataset.reply && allowed()) {
     const c = comments.find(c => c.id === b.dataset.reply);
