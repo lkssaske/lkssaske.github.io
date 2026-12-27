@@ -47,6 +47,9 @@ body{font-size:1rem}h1{font-size:1.5rem}h2{font-size:1rem}.card span{font-size:.
 .pl{font-size:.95rem}.who{justify-content:flex-start;gap:12px;color:#17102a;font-family:Roboto,system-ui,sans-serif;line-height:1.35}
 .pl.who a,a.pl.who{border:0;border-top:1px solid #e9defc;border-radius:0;padding:10px 0;white-space:normal}
 .who .av{width:40px;height:40px;border-radius:50%;flex:none}.who .vb{width:15px;height:15px;margin-left:4px;vertical-align:-2px}.who small{display:block;color:#6f6682;font-size:.8rem;font-weight:400}
+a.pl.hit{border:0;border-top:1px solid #e9defc;border-radius:0;padding:10px 0;white-space:normal;justify-content:flex-start;color:#17102a;line-height:1.3}
+.hit img,.hit i{width:72px;height:48px;flex:none;object-fit:cover;border-radius:8px;background:#f3eaff}.hit b{flex:1;font-size:.95rem}
+.hit span{flex:none;color:#6d28d9;border:1px solid #c4b5fd;border-radius:8px;padding:4px 10px;font-size:.85rem}
 </style>
 </head>
 <body>
@@ -97,14 +100,14 @@ function draw(){
   const t=q.value.trim().toLowerCase(),has=s=>s.toLowerCase().includes(t);
   document.querySelectorAll(".item").forEach(c=>c.hidden=!has(c.textContent));
   $("rw").hidden=!t;
-  $("res").innerHTML=posts.filter(p=>has(p.name)).slice(0,20).map(p=>`<div class="pl"><b>${esc(p.name)}</b><a href="${esc(p.url)}">Open</a></div>`).join("")||"<p>No posts or games found.</p>";
+  $("res").innerHTML=posts.filter(p=>has(p.name)).slice(0,20).map(p=>`<a class="pl hit" href="${esc(p.url)}">${p.img?`<img src="${esc(p.img)}" alt="" loading="lazy">`:`<i></i>`}<b>${esc(p.name)}</b><span>Open</span></a>`).join("")||"<p>No posts or games found.</p>";
   const found=players.filter(p=>has(p.name));
   $("players").innerHTML=found.slice(0,t?30:8).map(p=>`<a class="pl who" href="profile.html?u=${encodeURIComponent(p.id)}">${av(p.color)}<div><b>${esc(p.name)}</b>${p.verified?badge:""}<small>${ago(p.id)}</small></div></a>`).join("")||"<p>No players found.</p>";
 }
 async function load(url,sel,title){
   try{
     const d=new DOMParser().parseFromString(await(await fetch(url)).text(),"text/html");
-    d.querySelectorAll(sel).forEach(a=>{const name=(a.querySelector(title)||a).textContent.trim(),u=a.getAttribute("href");if(name&&u&&!posts.some(p=>p.url===u))posts.push({name,url:u});});
+    d.querySelectorAll(sel).forEach(a=>{const name=(a.querySelector(title)||a).textContent.trim(),u=a.getAttribute("href");if(name&&u&&!posts.some(p=>p.url===u))posts.push({name,url:u,img:a.querySelector("img")?.getAttribute("src")});});
     draw();
   }catch(e){}
 }
