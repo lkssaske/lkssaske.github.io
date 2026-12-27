@@ -663,6 +663,16 @@ function drawClaim(s, ch, who) {
   btn.textContent = sending[ch] ? "Sending..." : r?.status === "pending" ? "Waiting for admin review" : r?.status === "rejected" ? "Rejected. Claim again" : "Claim challenge";
 }
 
+// Writes to the private chat between me and another account
+async function sendMessage(to, text) {
+  const found = await db.collection("chats").where("members", "array-contains", me.uid).get();
+  const id = found.docs.map(d => d.id).find(id => id.split("_").includes(to)) || [me.uid, to].sort().join("_");
+  const chat = db.doc("chats/" + id), at = firebase.firestore.FieldValue.serverTimestamp(), batch = db.batch();
+  batch.set(chat, { members: id.split("_"), from: me.uid, last: text.slice(0, 80), at, read: { [me.uid]: at } }, { merge: true });
+  batch.set(chat.collection("messages").doc(), { from: me.uid, text, at });
+  await batch.commit();
+}
+
 async function sendClaim(s, ch) {
   if (!allowed() || sending[ch]) return;
   const title = s.querySelector("h2").textContent;
@@ -671,6 +681,10 @@ async function sendClaim(s, ch) {
   await db.doc(`claimRequests/${ch}_${me.uid}`).set({
     uid: me.uid, name: profile.name, ch, title, status: "pending",
     at: firebase.firestore.FieldValue.serverTimestamp()
+  }).then(async () => {
+    const admins = Object.keys(cards).filter(id => cards[id].admin && id !== me.uid);
+    const sent = await Promise.allSettled(admins.map(id => sendMessage(id, `${profile.name} claims challenge ${ch}: ${title}`)));
+    if (!sent.some(r => r.status === "fulfilled")) alert("Your claim was saved, but the message to the admin was not sent.");
   }).catch(e => alert("Claim not sent: " + e.code));
   delete sending[ch]; draw();
 }
@@ -694,7 +708,9 @@ $("#inbox").addEventListener("click", e => {
   const batch = db.batch();
   batch.update(db.doc("claimRequests/" + r.id), { status });
   if (status === "approved") batch.set(db.doc("claims/" + r.ch), { name: r.name, uid: r.uid }, { merge: true });
-  batch.commit().catch(err => alert("Not saved: " + err.code));
+  batch.commit().then(() => r.uid !== me.uid && sendMessage(r.uid, `Your claim for challenge ${r.ch} (${r.title}) was ${status}.`.slice(0, 500))
+    .catch(err => alert("Saved, but the message was not sent: " + err.code)),
+    err => alert("Not saved: " + err.code));
 });
 
 function row(c, reply) {
