@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Search | LKS SASKE</title>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8431384018303453" crossorigin="anonymous"></script>
-<script src="https://quge5.com/88/tag.min.js" data-zone="257829" async data-cfasync="false"></script>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -45,6 +43,10 @@ h2{border:0;border-radius:0;background:none;padding:0 0 8px;border-bottom:2px so
 .card{box-shadow:0 8px 22px rgba(76,29,149,.1)}.card span{padding:12px 14px;font-size:1.1rem}.card small{font-size:.85rem;font-weight:600}
 .ph{font:900 1rem Orbitron,sans-serif;color:#fff;background:linear-gradient(135deg,#30115f,#7c3aed)}
 .soon{opacity:1;border-style:solid;box-shadow:none}.soon .ph{filter:grayscale(.55);opacity:.7}.soon small{color:#8b8197}
+body{font-size:1rem}h1{font-size:1.5rem}h2{font-size:1rem}.card span{font-size:.95rem;padding:9px 11px}.card small{font-size:.8rem}.ph{font-size:.85rem}
+.pl{font-size:.95rem}.who{justify-content:flex-start;gap:12px;color:#17102a;font-family:Roboto,system-ui,sans-serif;line-height:1.35}
+.pl.who a,a.pl.who{border:0;border-top:1px solid #e9defc;border-radius:0;padding:10px 0;white-space:normal}
+.who .av{width:40px;height:40px;border-radius:50%;flex:none}.who .vb{width:15px;height:15px;margin-left:4px;vertical-align:-2px}.who small{display:block;color:#6f6682;font-size:.8rem;font-weight:400}
 </style>
 </head>
 <body>
@@ -56,9 +58,9 @@ h2{border:0;border-radius:0;background:none;padding:0 0 8px;border-bottom:2px so
 <h2>Categories</h2>
 <div class="grid"><a class="card item" href="TOP%20PPSSPP%20GAMES%20.html"><img src="1720209942267.jpg" alt="PPSSPP Games"><span>PPSSPP Games<small>Open now</small></span></a>
 <a class="card item" href="ptfmchallenge.html"><img src="ptfmcc.webp" alt="PTFM Earn"><span>PTFM Earn<small>Open now</small></span></a><div class="card soon item"><div class="ph">Football</div><span>Football Games<small>Coming soon</small></span></div><div class="card soon item"><div class="ph">Racing</div><span>Racing Games<small>Coming soon</small></span></div><div class="card soon item"><div class="ph">Action</div><span>Action Games<small>Coming soon</small></span></div><div class="card soon item"><div class="ph">Guides</div><span>Tutorials<small>Coming soon</small></span></div></div>
-<div class="ad"><small>Advertisement</small><div style="flex-direction:column;align-items:center"><script src="https://pl28326866.profitablecpmratenetwork.com/14/cc/6c/14cc6cfb2620a9f81306d17793f971f6.js"></script></div></div>
+
 <h2>Chat with players</h2>
-<p>Find a player, open their profile and send a message. <a href="profile.html">Log in or open your profile</a></p>
+<p>Tap a player to open their profile and send a message. <a href="profile.html">Log in or open your profile</a></p>
 <div id="players"><p>Loading players…</p></div>
 </main>
 <footer><b>LKS SASKE</b><br><a href="index.html">Home</a><a href="DISCLAIMER .html">Disclaimer</a><a href="PRIVACY POLICY .html">Privacy Policy</a><p>© 2026 LKS SASKE</p></footer>
@@ -67,14 +69,37 @@ h2{border:0;border-radius:0;background:none;padding:0 0 8px;border-bottom:2px so
 <script>
 (()=>{
 const $=i=>document.getElementById(i),q=$("q"),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-let posts=[],players=[];
+let posts=[],players=[],seen={};
+const badge = '<svg class="vb" viewBox="0 0 24 24" role="img" aria-label="Verified"><path fill="#1d9bf0" d="M12 1l2.6 2.2 3.4-.3 1 3.3 2.900 1.8-1.3 3.2 1.3 3.2-2.900 1.8-1 3.3-3.400-.3L12 22.8l-2.600-2.3-3.400.3-1-3.300-2.900-1.800 1.3-3.200-1.3-3.200 2.900-1.800 1-3.300 3.400.3z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.500 12.3l3 3 6-6.300"/></svg>';
+const COLORS = {   // one value = solid, several = gradient
+  purple: ["#6d28d9"], violet: ["#8b5cf6"], indigo: ["#4338ca"], navy: ["#172554"], blue: ["#1d4ed8"], sky: ["#0284c7"], cyan: ["#0891b2"], teal: ["#0f766e"],
+  green: ["#15803d"], lime: ["#65a30d"], olive: ["#4d5d1e"], yellow: ["#ca8a04"], orange: ["#ea580c"], red: ["#b91c1c"], maroon: ["#6b0f1a"], pink: ["#db2777"],
+  magenta: ["#a21caf"], brown: ["#78350f"], grey: ["#6b7280"], black: ["#111014"],
+  gold: ["#8a6410", "#f6d365", "#b8860b"], silver: ["#6b7280", "#e5e7eb", "#8b929c"], bronze: ["#6e3b17", "#d99a5b", "#8c4a1f"],
+  rainbow: ["#ef4444", "#f59e0b", "#eab308", "#22c55e", "#3b82f6", "#8b5cf6"], sunset: ["#f97316", "#db2777", "#6d28d9"],
+  ocean: ["#06b6d4", "#1d4ed8", "#172554"], fire: ["#facc15", "#ea580c", "#991b1b"], forest: ["#84cc16", "#15803d", "#052e16"],
+  candy: ["#f472b6", "#c084fc", "#38bdf8"], galaxy: ["#0f0c29", "#5b21b6", "#db2777"]
+};
+const stopsOf = c => COLORS[c] || COLORS.purple;
+const paint = c => { const s = stopsOf(c); return s.length > 1 ? `linear-gradient(135deg,${s.join(",")})` : s[0]; };
+const nopic = c => {
+  const s = stopsOf(c), fill = s.length > 1 ? "url(#g)" : s[0];
+  const grad = s.length > 1 ? `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">${s.map((v, i) => `<stop offset="${i / (s.length - 1)}" stop-color="${v}"/>`).join("")}</linearGradient>` : "";
+  return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${grad}<rect width="100" height="100" fill="${fill}"/><g fill="#fff" fill-opacity=".9"><circle cx="50" cy="39" r="18"/><path d="M14 100c0-24 16-37 36-37s36 13 36 37z"/></g></svg>`);
+};
+const av = c => `<img class="av" src="${nopic(c)}" alt="">`;
+function ago(id){
+  const t=seen[id]?.at?.toMillis?.();if(!t)return "";
+  const m=Math.max(0,Math.floor((Date.now()-t)/60000));
+  return m<4?"Active now":"Last seen "+(m<60?m+" min":m<1440?Math.floor(m/60)+" h":Math.floor(m/1440)+" d")+" ago";
+}
 function draw(){
   const t=q.value.trim().toLowerCase(),has=s=>s.toLowerCase().includes(t);
   document.querySelectorAll(".item").forEach(c=>c.hidden=!has(c.textContent));
   $("rw").hidden=!t;
   $("res").innerHTML=posts.filter(p=>has(p.name)).slice(0,20).map(p=>`<div class="pl"><b>${esc(p.name)}</b><a href="${esc(p.url)}">Open</a></div>`).join("")||"<p>No posts or games found.</p>";
   const found=players.filter(p=>has(p.name));
-  $("players").innerHTML=found.slice(0,t?30:8).map(p=>`<div class="pl"><b>${esc(p.name)}${p.verified?"<small> Verified</small>":""}</b><a href="profile.html?u=${encodeURIComponent(p.id)}">View and chat</a></div>`).join("")||"<p>No players found.</p>";
+  $("players").innerHTML=found.slice(0,t?30:8).map(p=>`<a class="pl who" href="profile.html?u=${encodeURIComponent(p.id)}">${av(p.color)}<div><b>${esc(p.name)}</b>${p.verified?badge:""}<small>${ago(p.id)}</small></div></a>`).join("")||"<p>No players found.</p>";
 }
 async function load(url,sel,title){
   try{
@@ -90,6 +115,7 @@ load("TOP%20PPSSPP%20GAMES%20.html",".item","span");
 try{
   const firebaseConfig = { apiKey: "AIzaSyAZB-CkeTvNkiFCLAAZvx3fcnin12LmdiA", authDomain: "lks-saske.firebaseapp.com", projectId: "lks-saske", storageBucket: "lks-saske.firebasestorage.app", messagingSenderId: "813412754922", appId: "1:813412754922:web:9566aa67c77e27c2c77e93" };
   firebase.initializeApp(firebaseConfig);
+  firebase.firestore().collection("presence").onSnapshot(s=>{seen=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));draw();},()=>{});
   firebase.firestore().collection("profiles").onSnapshot(s=>{players=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.name&&p.status!=="banned").sort((a,b)=>(!!b.admin-!!a.admin)||a.name.localeCompare(b.name));draw();},()=>$("players").innerHTML="<p>Players couldn’t load. Refresh the page.</p>");
 }catch(e){$("players").innerHTML="<p>Players couldn’t load. Refresh the page.</p>";}
 })();
