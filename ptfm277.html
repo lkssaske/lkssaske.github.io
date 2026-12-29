@@ -957,11 +957,11 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
   }
 </script>
 
-<style>#lu{display:block;position:fixed;inset:0;z-index:99999;overflow:auto;padding:12px;background:#0c1a12;color:#e8f2ea;font:15px system-ui}#lu div.c{background:#15291d;padding:10px;margin:6px 0;border-radius:6px}#lu button,#lu input,#lu select{font:inherit;padding:6px;margin:2px;max-width:100%;background:#15291d;color:#e8f2ea;border:1px solid #4fd68c;border-radius:4px}#lu a{color:#4fd68c}#lu b.bot{font-size:11px;border:1px solid;padding:0 4px}</style>
-<div id="lu"><h2>Live Universe</h2><div id="clock"></div><nav id="nav"></nav><div id="lumain">Loading…</div></div>
+<style>.uc{background:var(--pn2);border:1px solid var(--ln);border-radius:6px;padding:10px;margin-bottom:8px;overflow-x:auto}#menu .mlist input{display:block;width:100%;box-sizing:border-box;margin:4px 0;padding:8px}.uc input,.uc select{max-width:100%;margin:3px 0;padding:7px}</style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 (()=>{
+
 const firebaseConfig = { apiKey: "AIzaSyAZB-CkeTvNkiFCLAAZvx3fcnin12LmdiA", authDomain: "lks-saske.firebaseapp.com", projectId: "lks-saske", storageBucket: "lks-saske.firebasestorage.app", messagingSenderId: "813412754922", appId: "1:813412754922:web:9566aa67c77e27c2c77e93" };
 let auth,db;try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore()}catch(x){document.getElementById('lumain').textContent='Could not reach Firebase. Open the game from your website with internet on.'}
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),eur=n=>'€'+Math.round(n).toLocaleString();
@@ -978,7 +978,7 @@ function buildWorld(){seeded('world'+S,()=>{const all=genClubs(),ct=WORLD[0].k;G
  const need={GK:['GK','GK','GK'],DEF:['CB','CB','CB','CB','RB','RB','LB','LB'],MID:['DM','DM','CM','CM','CM','AM','AM'],ATT:['ST','ST','ST','RW','RW','LW','LW']};
  top.forEach(({id})=>{const c=G.clubs[id],b=base(c);for(const pos in need){const have=sen(id).filter(p=>p.pos==pos).map(p=>p.role);need[pos].forEach(role=>{const i=have.indexOf(role);if(i>=0){have.splice(i,1);return}if(sen(id).filter(p=>p.pos==pos).length<need[pos].length)mkP(id,pos,b+R(-8,4),R(18,33),{role})})}sen(id).forEach(giveNo)});
  Object.values(G.players).forEach(p=>p.home=p.club);W=G;CL=top.map((c,i)=>({id:i,cid:c.id,n:c.name,r:Math.round(c.rep*10),price:Math.round(c.budget*8)}))})}
-let me,P={},players={},clubs={},acts={},msgs=[],tab='Matches';
+let me,P={},players={},clubs={},acts={},msgs=[],tab='match';
 const mid=(r,h)=>S+'_'+r+'_'+h;
 /* the game's own engine, seeded so every phone sees the same match */
 function sim(r,h,a,upto){const key=mid(r,h);return seeded(key,()=>{G=W;const ids=[CL[h].cid,CL[a].cid],mv=moves().filter(v=>v.r<=r),_=mv.forEach(v=>W.players[v.pid].club=CL[v.to].cid),m=newMatch(ids[0],ids[1],false,false),x=[h,a].map(c=>acts[key+'_'+c]||{}),human=[h,a].map(c=>!!clubs[c]?.mgr);
@@ -1035,35 +1035,49 @@ function act(r,h,c,k){const i=mid(r,h)+'_'+c,m=Math.min(90,Math.floor((Date.now(
 const nm=u=>esc(players[u]?.name||'Player');
 const opts=l=>l.filter(Boolean).map(p=>`<option value="${p.id}">${p.role} ${esc(p.n)}</option>`).join('');
 const subs=(m,k)=>`Off <select id=out>${opts(m.xs[k])}</select> On <select id=inn>${opts(m.bench[k])}</select><br>`;
-function view(){const now=Date.now();let r=0;while(r<37&&now>kick(r)+10*MIN)r++;const live=now>=kick(r)&&now<kick(r)+10*MIN,min=Math.min(90,Math.floor((now-kick(r))/MIN*9));
+function view(){if($('app').style.display!='grid'||!$('lumain'))return;const now=Date.now();let r=0;while(r<37&&now>kick(r)+10*MIN)r++;const live=now>=kick(r)&&now<kick(r)+10*MIN,min=Math.min(90,Math.floor((now-kick(r))/MIN*9));
  $('clock').textContent='Season '+S+'. '+(now<T0?'Transfer window open. ':'')+(live?'Matchday '+(r+1)+' is live':'Matchday '+(r+1)+': '+new Date(kick(r)).toLocaleString());
- $('nav').innerHTML=['Matches','Table','Clubs','Transfers','Players','Me'].map(x=>`<button onclick="luTab('${x}')">${x}</button>`).join('');let h='';
+ let h='';
  const bot=c=>clubs[c]?.mgr?' ('+nm(clubs[c].mgr)+')':' <b class="bot">BOT '+CL[c].r+'</b>';
- if(tab=='Matches')h=round(r).map(([a,b])=>{const s=live?sim(r,a,b,min):null,mine=[a,b].find(c=>clubs[c]?.mgr==me);
-   return`<div class=c>${CL[a].n}${bot(a)} <strong>${s?s.g.join(' - '):'v'}</strong> ${CL[b].n}${bot(b)}${s?`<br><small>${min}' ${s.log.slice(-3).join('. ')}</small>`:''}${live&&mine!=null?'<br>'+subs(s.m,mine==a?0:1)+['sub','attack','balanced','defend'].map(k=>`<button onclick="act(${r},${a},${mine},'${k}')">${k=='sub'?'Make a sub':k}</button>`).join(''):''}</div>`}).join('');
- if(tab=='Table')h='<div class=c>'+table().map((x,i)=>`${i+1}. ${x.c.n}: ${x.pt} pts, ${x.p} played, GD ${x.gd}`).join('<br>')+'</div>';
- if(tab=='Clubs')h=CL.map(c=>{const sold=Object.values(clubs[c.id]?.sh||{}).reduce((x,y)=>x+y,0);return`<div class=c>${c.n}${bot(c.id)}<br>Value ${eur(c.price)}. You own ${own(c.id,me)}%, ${100-sold}% for sale.<br>${[1,10,-1,-10].map(n=>`<button onclick="trade(${c.id},${n})">${n>0?'Buy':'Sell'} ${Math.abs(n)}%</button>`).join('')}<button onclick="manage(${c.id})">${clubs[c.id]?.mgr==me?'Resign':'Manage'}</button>${own(c.id,me)>50?`<select onchange="hire(${c.id},this.value)"><option value="">Hire manager…</option>${Object.keys(players).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select>`:''}</div>`}).join('');
- if(tab=='Transfers'){const mc=myClub();h=`<div class=c>${isOpen()?'Window open':'Window closed. It opens on days 1-3 and 15-16 of each month'}.${mc>=0?' Your budget: '+eur(budget(mc)):' Get a manager or chairman job to sign players.'}<br><select onchange="luClub(this.value)">${CL.map(c=>`<option value="${c.id}" ${c.id==look?'selected':''}>${c.n}</option>`).join('')}</select></div>`+Object.values(W.players).filter(p=>at(p.id)==look).map(p=>`<div class=c>${p.role} ${esc(p.n)}, rating ${Math.round(p.r)}, ${eur(fee(p.id))}${mc>=0&&mc!=look&&isOpen()?` <button onclick="buy(${p.id})">Sign</button>`:''}</div>`).join('')}
- if(tab=='Players')h=Object.keys(players).sort((a,b)=>worth(b)-worth(a)).map((u,i)=>`<div class=c>${i+1}. ${nm(u)}, ${esc(role(u))}. Networth ${eur(worth(u))}, ${points(u)} pts${u!=me?` <button onclick="luChat('${esc(u)}')">Message</button>`:''}</div>`).join('');
- if(tab=='Me')h=`<div class=c><strong>${nm(me)}</strong><br>${esc(role(me))}<br>Cash ${eur(players[me]?.cash||0)}. Networth ${eur(worth(me))}<br><button onclick="work()">Do today’s work</button><button onclick="luOut()">Log out</button><br>${points(me)} manager points this season<h4>History</h4>${(players[me]?.hist||[]).slice(-15).reverse().map(esc).join('<br>')||'Nothing yet. Take a job or buy shares.'}</div>
-  <div class=c><select id=to>${Object.keys(players).filter(u=>u!=me).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select><input id=tx placeholder="Message or offer"><input id=am type=number min=0 placeholder="Money (optional)"><button onclick="send($('to').value)">Send</button></div>`+msgs.sort((a,b)=>b.at-a.at).slice(0,30).map(m=>`<div class=c>${m.from==me?'To '+nm(m.to):'From '+nm(m.from)}: ${esc(m.text)} ${m.amt?eur(m.amt):''}${m.kind&&m.to==me?` <button onclick="accept('${m.id}')">Accept</button>`:''}</div>`).join('');
+ if(tab=='match')h=round(r).map(([a,b])=>{const s=live?sim(r,a,b,min):null,mine=[a,b].find(c=>clubs[c]?.mgr==me);
+   return`<div class=uc>${badge(a)} ${CL[a].n}${bot(a)} <strong>${s?s.g.join(' - '):'v'}</strong> ${badge(b)} ${CL[b].n}${bot(b)}${s?`<br><small>${min}' ${s.log.slice(-3).join('. ')}</small>`:''}${live&&mine!=null?'<br>'+subs(s.m,mine==a?0:1)+['sub','attack','balanced','defend'].map(k=>`<button class="btn s" onclick="act(${r},${a},${mine},'${k}')">${k=='sub'?'Make a sub':k}</button>`).join(''):''}</div>`}).join('');
+ if(tab=='comps')h='<div class=uc>'+table().map((x,i)=>`${i+1}. ${badge(x.c.id)} ${x.c.n}: ${x.pt} pts, ${x.p} played, GD ${x.gd}`).join('<br>')+'</div>';
+ if(tab=='finance')h=CL.map(c=>{const sold=Object.values(clubs[c.id]?.sh||{}).reduce((x,y)=>x+y,0);return`<div class=uc>${badge(c.id)} <b>${c.n}</b>${bot(c.id)}<br>Value ${eur(c.price)}. You own ${own(c.id,me)}%, ${100-sold}% for sale.<br>${[1,10,-1,-10].map(n=>`<button class="btn s" onclick="trade(${c.id},${n})">${n>0?'Buy':'Sell'} ${Math.abs(n)}%</button>`).join('')}<button class="btn s" onclick="manage(${c.id})">${clubs[c.id]?.mgr==me?'Resign':'Manage'}</button>${own(c.id,me)>50?`<select onchange="hire(${c.id},this.value)"><option value="">Hire manager…</option>${Object.keys(players).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select>`:''}</div>`}).join('');
+ if(tab=='market'){const mc=myClub();h=`<div class=uc>${isOpen()?'Window open':'Window closed. It opens on days 1-3 and 15-16 of each month'}.${mc>=0?' Your budget: '+eur(budget(mc)):' Get a manager or chairman job to sign players.'}<br><select onchange="luClub(this.value)">${CL.map(c=>`<option value="${c.id}" ${c.id==look?'selected':''}>${c.n}</option>`).join('')}</select></div>`+Object.values(W.players).filter(p=>at(p.id)==look).map(p=>`<div class=uc>${p.role} ${esc(p.n)}, rating ${Math.round(p.r)}, ${eur(fee(p.id))}${mc>=0&&mc!=look&&isOpen()?` <button class="btn s" onclick="buy(${p.id})">Sign</button>`:''}</div>`).join('')}
+ if(tab=='inbox')h=Object.keys(players).sort((a,b)=>worth(b)-worth(a)).map((u,i)=>`<div class=uc>${i+1}. ${nm(u)}, ${esc(role(u))}. Networth ${eur(worth(u))}, ${points(u)} pts${u!=me?` <button class="btn s" onclick="luChat('${esc(u)}')">Message</button>`:''}</div>`).join('');
+ if(tab=='manager')h=`<div class=uc><strong>${nm(me)}</strong><br>${esc(role(me))}<br>Cash ${eur(players[me]?.cash||0)}. Networth ${eur(worth(me))}<br><button class="btn s" onclick="work()">Do today’s work</button><button class="btn s" onclick="luOut()">Log out</button><br>${points(me)} manager points this season<h4>History</h4>${(players[me]?.hist||[]).slice(-15).reverse().map(esc).join('<br>')||'Nothing yet. Take a job or buy shares.'}</div>
+  <div class=uc><select id=to>${Object.keys(players).filter(u=>u!=me).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select><input id=tx placeholder="Message or offer"><input id=am type=number min=0 placeholder="Money (optional)"><button class="btn s" onclick="send($('to').value)">Send</button></div>`+msgs.sort((a,b)=>b.at-a.at).slice(0,30).map(m=>`<div class=uc>${m.from==me?'To '+nm(m.to):'From '+nm(m.from)}: ${esc(m.text)} ${m.amt?eur(m.amt):''}${m.kind&&m.to==me?` <button class="btn s" onclick="accept('${m.id}')">Accept</button>`:''}</div>`).join('');
  if(document.activeElement?.closest?.('#lumain')&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
  const keep=['to','tx','am','out','inn'].map(i=>$(i)?.value);$('lumain').innerHTML=h;['to','tx','am','out','inn'].forEach((i,k)=>{if($(i)&&keep[k])$(i).value=keep[k]})}
 let started=false;
 const checkName=n=>{if(!/^[^\/"\\]{3,20}$/.test(n))throw Error('Name must be 3-20 characters, without / \\ or quotes')};
 function claim(u,name){const b=db.batch();b.set(db.doc('names/'+name.toLowerCase()),{uid:u.uid});b.set(db.doc('users/'+u.uid),{name,email:u.email,status:'safe',paid:0});return b.commit()}
-function open_(){$('lu').style.display='block';if(started)return;started=true;buildWorld();
-auth.onAuthStateChanged(async u=>{if(!u){$('clock').textContent='';$('nav').innerHTML='';$('lumain').innerHTML=`<div class=c><h3>Log in to play</h3>Use the same account as the main site.<br><input id=le type=email placeholder=Email autocomplete=email><br><input id=lp type=password placeholder=Password><br><input id=ln placeholder="Name (new accounts only)" maxlength=24><br><button onclick="luAuth()">Log in</button><button onclick="luAuth(1)">Create account</button><button onclick="luAuth(2)">Continue with Google</button><p id=lerr></p></div>`;return}me=u.uid;
- let site;try{site=(await db.doc('users/'+me).get()).data()}catch(e){$('lumain').textContent='Could not load your account: '+e.message;return}
- if(!site){$('lumain').innerHTML='<div class=c>Choose your player name (3-20 characters)<br><input id=nn maxlength=20><button onclick="luName()">Save name</button><p id=lerr></p></div>';return}
- const a=ref('u_players',me);await db.runTransaction(async t=>{const d=(await t.get(a)).data();if(d?.cash==null)t.set(a,{name:site.name,cash:250000},{merge:true});else if(d.name!=site.name)t.update(a,{name:site.name})});
- const watch=(q,f)=>q.onSnapshot(s=>{f(s);view()},e=>$('lumain').textContent='Database blocked: '+e.message);const map=s=>Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+function open_(){if(started||!auth)return;started=true;buildWorld();G=W;
+auth.onAuthStateChanged(async u=>{if(!u){me=null;show('menu');form(`Use the same account as the main site.<br><input id=le type=email placeholder=Email autocomplete=email><br><input id=lp type=password placeholder=Password><br><input id=ln placeholder="Name (new accounts only)" maxlength=24><br><button class="btn s" onclick="luAuth()">Log in</button><button class="btn s" onclick="luAuth(1)">Create account</button><button class="btn s" onclick="luAuth(2)">Continue with Google</button><p id=lerr class=mut></p>`);return}me=u.uid;
+ let site;try{site=(await db.doc('users/'+me).get()).data()}catch(e){form('<p>Could not load your account: '+esc(e.message)+'</p>');return}
+ if(!site){form('Choose your player name (3-20 characters)<br><input id=nn maxlength=20><button class="btn s" onclick="luName()">Save name</button><p id=lerr class=mut></p>');return}
+ form('<button class="p" onclick="show(\'match\')">Enter the universe<small>'+esc(site.name)+'</small></button>');const a=ref('u_players',me);await db.runTransaction(async t=>{const d=(await t.get(a)).data();if(d?.cash==null)t.set(a,{name:site.name,cash:250000},{merge:true});else if(d.name!=site.name)t.update(a,{name:site.name})});
+ const watch=(q,f)=>q.onSnapshot(s=>{f(s);render()},e=>toast('Database blocked: '+e.message));const map=s=>Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
  watch(db.collection('u_players'),s=>players=map(s));watch(db.collection('u_clubs'),s=>clubs=map(s));watch(db.collection('u_acts').where('season','==',S),s=>{acts=map(s);for(const k in done)delete done[k]});
  const inbox={};['to','from'].forEach(k=>watch(db.collection('u_msgs').where(k,'==',me),s=>{Object.assign(inbox,map(s));msgs=Object.entries(inbox).map(([id,d])=>({id,...d}))}));
  setInterval(()=>{const now=Date.now();for(let r=0;r<38;r++)if(now>=kick(r)&&now<kick(r)+10*MIN)round(r).forEach(([h,b])=>[h,b].forEach(c=>{const i=mid(r,h)+'_'+c;if(clubs[c]?.mgr==me&&acts[i]?.in==null)ref('u_acts',i).set({season:S,by:me,in:Math.floor((now-kick(r))/MIN*9)+1},{merge:true})}));view()},3000)});}
-try{open_()}catch(x){$('lumain').textContent='Could not start the live universe: '+x.message}
-Object.assign(window,{buy,accept,luClub:v=>{look=+v;document.activeElement.blur();view()},luChat:u=>{tab='Me';view();$('to').value=u},trade,manage,hire,work,send,act,luTab:x=>{tab=x;view()},luAuth:async k=>{try{const e=$('le').value.trim(),w=$('lp').value,n=$('ln').value.trim();
+Object.assign(window,{buy,accept,luClub:v=>{look=+v;document.activeElement.blur();view()},luChat:u=>{tab='manager';view();$('to').value=u},trade,manage,hire,work,send,act,luTab:x=>{tab=x;view()},luAuth:async k=>{try{const e=$('le').value.trim(),w=$('lp').value,n=$('ln').value.trim();
  if(k==2)await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());else if(k){checkName(n);if((await db.doc('names/'+n.toLowerCase()).get()).exists)throw Error('That name is taken');const c=await auth.createUserWithEmailAndPassword(e,w);await claim(c.user,n).catch(async x=>{await c.user.delete();throw x});location.reload()}else await auth.signInWithEmailAndPassword(e,w)}catch(x){const l=$('lerr');if(l)l.textContent=x.message}},luName:async()=>{try{const n=$('nn').value.trim().replace(/\s+/g,' ');checkName(n);await claim(auth.currentUser,n);location.reload()}catch(e){$('lerr').textContent='Could not save: '+e.message}},luOut:()=>auth.signOut().then(()=>location.reload())});
+
+const badge=i=>crest(W.clubs[CL[i].cid],22);
+const PAGES=[['match','Match'],['comps','Leagues'],['finance','Clubs'],['market','Transfers'],['inbox','People'],['manager','Manager']];
+let form_='';const form=h=>{form_=h;if($('app').style.display!='grid')drawMenu()};
+const oldMenu=drawMenu,oldShow=show;
+window.drawMenu=()=>{oldMenu();const l=document.querySelector('#menu .mlist');if(l)l.innerHTML=form_||'<p class=mut>Connecting…</p>'};
+window.save=()=>{};
+window.show=k=>{if(k=='menu'||!me)return oldShow('menu');if(!PAGES.some(p=>p[0]==k))k='match';tab=k;cur=k;$('menu').style.display=$('setup').style.display='none';$('app').style.display='grid';render();$('main').scrollTop=0};
+window.render=()=>{if(!me||$('app').style.display!='grid')return;
+ $('side').innerHTML=`<div class="brand">STM<span>27</span></div>`+PAGES.map(([k,n])=>`<button class="${tab==k?'on':''}" onclick="show('${k}')"><svg viewBox="0 0 24 24"><path d="${ICO[k]}"/></svg><span>${n}</span></button>`).join('');
+ const i=myClub(),c=i>=0?W.clubs[CL[i].cid]:null;document.documentElement.style.setProperty('--club',c&&c.col!='#111'?c.col:'#2b2b33');
+ $('top').innerHTML=`${c?crest(c,30):''}<div style="min-width:0"><div class="cn">${nm(me)}</div><div class="mut">${esc(role(me))}</div></div><div class="sp"></div><div class="stat"><span class="mut">Cash</span><b>${eur(players[me]?.cash||0)}</b></div>`;
+ if(!$('lumain'))$('main').innerHTML='<div id="clock" class="mut" style="margin-bottom:8px"></div><div id="lumain"></div>';view()};
+open_();
+
 })();
 </script>
 </body></html>
