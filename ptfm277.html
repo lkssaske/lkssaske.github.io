@@ -85,6 +85,9 @@ th.fix,td.fix{position:sticky;left:0;background:var(--pn);z-index:1}th.fix{backg
 .cm{display:flex;gap:10px;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.05)}.cm b{color:var(--ac2);min-width:28px;font-family:var(--cond)}
 .cm.goal{background:#064e3b}.cm.oppg,.cm.red{background:#5f1a26}.cm.card{background:#4a3507}.cm.inj{background:#431c3a}.cm.sys{background:var(--pn2);font-weight:600}
 .cmp{display:grid;grid-template-columns:46px 1fr 46px;gap:8px;align-items:center;margin-bottom:8px;text-align:center}.cmp b{font:800 15px var(--cond)}.cmp .two{display:flex;height:5px;background:var(--ln);border-radius:3px;overflow:hidden;margin-top:2px}.cmp .two i{display:block}
+/* match week */
+.days{display:flex;gap:4px;margin-bottom:10px}.days span{flex:1;min-width:0;text-align:center;border:1px solid var(--ln);border-radius:4px;padding:5px 0;font:700 12px var(--cond)}.days .past{opacity:.35}.days .now{background:var(--ac);border-color:var(--ac);color:#fff}
+.dayfx{position:fixed;inset:0;z-index:350;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#0b0814f2}.dayfx b{font:800 30px var(--cond)}.dayfx i{display:block;width:180px;height:4px;margin-top:16px;background:var(--ac);transform-origin:left;animation:dayfx 1.2s linear both}@keyframes dayfx{from{transform:scaleX(0)}}
 /* modal, toast, guide */
 .subcols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.sb{display:flex;align-items:center;gap:6px;width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:7px 6px;margin-top:4px;cursor:pointer;text-align:left}.sb .g{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sb small{color:var(--mut);white-space:nowrap;font-size:10px}.sb.sel{outline:2px solid var(--amber)}.sb:disabled{opacity:.35}.subfoot{position:sticky;bottom:-16px;background:var(--pn);padding:2px 0 10px}
 .md{position:fixed;inset:0;background:#05030acc;z-index:50;display:none;align-items:center;justify-content:center;padding:12px}.md.on{display:flex}
@@ -292,7 +295,7 @@ function msg(from,subj,body,acts){IB().unshift({id:++G.mid,from,subj,body,w:G.we
 const gameDate=w=>new Date(G.season,7,14+Math.round(w*Math.min(7,280/Math.max(G.cal.length,1))));
 const dateStr=w=>gameDate(w).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 const shortDate=w=>G.cal.length?gameDate(w).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'Jul';
-function save(){if(M&&M.st!='pre')return;try{localStorage.setItem(SAVE,JSON.stringify(G))}catch(e){toast('Save failed: storage is full')}}
+function save(){if(inMatch())return;try{localStorage.setItem(SAVE,JSON.stringify(G))}catch(e){toast('Save failed: storage is full')}}
 const readSave=()=>{try{const g=JSON.parse(localStorage.getItem(SAVE));return g&&g.v==5?g:null}catch(e){return null}};
 
 function newCareer(cid,o){
@@ -389,14 +392,17 @@ function calc(m){m.T=[0,1].map(k=>{const roles=FM[m.forms[k]],t=tac(m,k),u=[0,0,
   if(t.line=='High'){mid*=1.03;def*=.97}if(t.line=='Deep'){def*=1.035;mid*=.97}
   if(t.width=='Wide'){a*=1.01;mid*=.99}if(t.width=='Narrow'){mid*=1.015;a*=.99}
   if(k==m.ut){if(G.mst=='Tactician'){a*=1.012;def*=1.012;mid*=1.012}if(G.mst=='Pragmatist')def*=1.03;if(G.mst=='Attacking Coach')a*=1.03}
+  if(k==m.ut&&G.day&&G.day.k===wkKey()){const q=G.day.prep;a*=1+q.att;def*=1+q.def;mid*=1+q.mid}
   if(k==0){a*=1.025;mid*=1.03}
   const num=Math.pow(n/11,1.3);return{def:def*.65*num+gk*.35,mid:mid*num,att:a*num,gk,t,n}})}
 const say=(m,t,c)=>{if(m.live)m.log.unshift({m:m.min,t,c})};
 const rate=(m,p,d)=>{if(p)m.ps[p.id].rt=cl(m.ps[p.id].rt+d,3,10)};
 const onp=(m,k)=>m.xs[k].filter(Boolean);
 const roleOf=(m,k,p)=>FM[m.forms[k]][m.xs[k].indexOf(p)];
-function sendOff(m,k,p,two){if(onp(m,k).length<=8)return;rate(m,p,-1.5);const i=m.xs[k].indexOf(p);m.xs[k][i]=null;m.off.push(p);p.ban=(two?1:R(1,3))+1;m.cards.push({m:m.min,k,p,red:1});
- const c=G.clubs[k?m.a:m.h];say(m,`RED CARD! ${p.n} is sent off${two?' for a second yellow':''}. ${c.name} are down to ${onp(m,k).length}.`,'red');calc(m)}
+function sendOff(m,k,p,two){if(onp(m,k).length<=8)return;rate(m,p,-1.5);const i=m.xs[k].indexOf(p),wasGK=FM[m.forms[k]][i]=='GK';m.xs[k][i]=null;m.off.push(p);p.ban=(two?1:R(1,3))+1;m.cards.push({m:m.min,k,p,red:1});
+ const c=G.clubs[k?m.a:m.h];say(m,`RED CARD! ${p.n} is sent off${two?' for a second yellow':''}. ${c.name} are down to ${onp(m,k).length}.`,'red');
+ if(wasGK&&m.nsub[k]<5){const g=m.bench[k].find(x=>x.role=='GK'&&avail(x)),out=onp(m,k).pop();if(g&&out){m.xs[k][m.xs[k].indexOf(out)]=null;m.off.push(out);m.xs[k][i]=g;m.ps[g.id]=newPS(g);m.bench[k]=m.bench[k].filter(x=>x!=g);m.nsub[k]++;say(m,`${g.n} comes on in goal for ${out.n}.`,'sys')}}
+ calc(m)}
 function subIn(m,k,out,inn){const i=m.xs[k].indexOf(out);if(i<0||!inn||m.ps[inn.id])return false;m.xs[k][i]=inn;m.ps[inn.id]=newPS(inn);m.bench[k]=m.bench[k].filter(x=>x!=inn);m.off.push(out);m.nsub[k]++;
  say(m,`Substitution (${G.clubs[k?m.a:m.h].name}): ${inn.n} replaces ${out.n}.`,'sys');calc(m);return true}
 function aiSubs(m,k){if(m.nsub[k]>=5)return;const out=onp(m,k).filter(p=>roleOf(m,k,p)!='GK').sort((a,b)=>m.ps[a.id].cond+m.ps[a.id].rt*4-m.ps[b.id].cond-m.ps[b.id].rt*4)[0];if(!out)return;
@@ -469,16 +475,16 @@ function finishMatch(){const ev=curEv(),cup=M.cf?getCup(ev.cup):null,my=M.ut;let
  news(`${r=='W'?'Won':r=='L'?'Lost':'Drew'} ${gf}-${ga} ${M.h==G.me?'vs':'at'} ${opp.name}${cup?' ('+cup.name+')':''}.`);
  msg('Assistant Manager',`${r=='W'?'Victory':r=='L'?'Defeat':'Draw'}: ${gf}-${ga} ${M.h==G.me?'vs':'at'} ${opp.name}`,`Expected goals ${M.xg[my].toFixed(1)} to ${M.xg[1-my].toFixed(1)}. ${M.xg[my]>M.xg[1-my]+.6&&r!='W'?'We created the better chances and deserved more.':M.xg[my]+.6<M.xg[1-my]&&r=='W'?'We were fortunate today.':r=='W'?'A deserved result.':'We need to create more.'} Best player: ${best.n} (${M.ps[best.id].rt.toFixed(1)}).`);
  // unused players grow restless
- const used=new Set(played(M)[my].map(p=>p.id)),top=sen(G.me).sort((a,b)=>b.r-a.r).slice(0,13);top.forEach(p=>{if(!used.has(p.id)&&avail(p))p.mor=cl(p.mor-3,15,100)})}
+ const used=new Set(played(M)[my].map(p=>p.id)),top=sen(G.me).sort((a,b)=>b.r-a.r).slice(0,13);top.forEach(p=>{if(!used.has(p.id)&&avail(p))p.mor=cl(p.mor-3,15,100)});G.done=G.season*100+G.week;save()}
 
 function train(){const I=INT[G.train.int],f=G.train.focus,rest=f=='Rest & Recovery';
  sen(G.me).forEach(p=>{p.cond=cl(Math.round(p.cond+(rest?40:I.rec)+att(p,'Stamina')/3),0,100);
-  if(p.inj)return;if(!rest){const g=(p.age<=21?.16:p.age<=24?.1:p.age<=28?.035:0)*I.g*(1+G.trLvl*.15)*(p.ap?1.15:.85)*(p.pers=='Professional'||p.pers=='Determined'?1.25:1);
+  if(p.inj)return;if(!rest){const g=(p.age<=21?.16:p.age<=24?.1:p.age<=28?.035:0)*I.g*(1+G.trLvl*.15)*(p.ap?1.15:.85)*(p.pers=='Professional'||p.pers=='Determined'?1.25:1)*.55;
    if(p.r<p.pot){const b=Math.floor(p.r);p.r=Math.min(p.pot,p.r+g);if(Math.floor(p.r)>b&&Math.floor(p.r)%2==0)msg('Head Coach','Development: '+p.n,`${p.n} is improving in training. His ability is now ${Math.floor(p.r)}.`)}
-   FOCUS[f].forEach(k=>{const i=AI(k);if(Math.random()<.035*I.g&&p.age<32&&p.off[i]<6)p.off[i]=+(p.off[i]+.25).toFixed(2)});
+   FOCUS[f].forEach(k=>{const i=AI(k);if(Math.random()<.02*I.g&&p.age<32&&p.off[i]<6)p.off[i]=+(p.off[i]+.25).toFixed(2)});
    if(Math.random()<I.inj){p.inj=R(2,4);p.injN='Training ground strain';msg('Medical team','Injury in training: '+p.n,`${p.n} is out for about ${p.inj-1} week(s). Heavier training raises this risk.`)}}
   if(p.age>=32&&Math.random()<.05)p.r=Math.max(30,p.r-.5)});
- Object.values(G.players).forEach(p=>{if(p.club!=G.me)p.cond=100;if(p.acad&&p.r<p.pot&&Math.random()<.07+(p.club==G.me?G.acLvl*.02:0))p.r=Math.min(p.pot,p.r+1)})}
+ Object.values(G.players).forEach(p=>{if(p.club!=G.me)p.cond=100;if(p.acad&&p.r<p.pot&&Math.random()<.04+(p.club==G.me?G.acLvl*.012:0))p.r=Math.min(p.pot,p.r+1)})}
 
 function weekly(){const me=G.clubs[G.me];
  book('TV & league money',G.inc*.45);book('Sponsorship',G.inc*(.22+G.stLvl*.02));book('Wages',-wageBill());book('Running costs',-G.inc*.03*(G.acLvl+G.trLvl+G.stLvl));
@@ -499,7 +505,7 @@ function weekly(){const me=G.clubs[G.me];
  if(G.week%3==0)snapHist()}
 
 // advances one calendar slot. returns false if a match still needs playing
-function endWeek(){clearInterval(tm);const ev=curEv(),f=fixture();if(f&&(!M||M.st!='ft'))return false;
+function endWeek(){clearInterval(tm);const ev=curEv(),f=fixture();if(f&&!played$()&&(!M||M.st!='ft'))return false;
  if(ev.t=='L'){Object.keys(LG).forEach(l=>(G.fx[l][ev.r]||[]).forEach(([a,b])=>{if(!(f&&a==f[0]&&b==f[1]))playRound(l,a,b)}));G.lrd=ev.r+1;G.posHist.push([shortDate(G.week),myPos(),G.clubs[G.me].s.pt])}else simCupRound(getCup(ev.cup),ev.i);
  M=null;Object.values(G.players).forEach(p=>{if(p.inj>0)p.inj--;if(p.ban>0)p.ban--});
  if(G.money<0&&Math.random()<.3){G.conf=cl(G.conf-3,0,100);msg('Board','Finances','The board is worried. The club is in the red.')}
@@ -542,6 +548,7 @@ function swapClub(){if(!G.next||!G.clubs[G.next])return;const c=G.clubs[G.next];
 // ================= UI: widgets =================
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)};
 const modal=h=>{$('mdc').innerHTML=h;$('md').classList.add('on')},closeM=()=>$('md').classList.remove('on');
+let askFn;const ask=(t,fn)=>{askFn=fn;modal(`<h2>${t}</h2><button class="btn d wide" onclick="closeM();askFn()">Yes</button><button class="btn wide" onclick="closeM()">Cancel</button>`)};
 const ini=n=>n.replace(/\b(FC|AFC)\b/g,'').trim().split(' ').filter(w=>w.length>1).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 
 const NOCREST=new Set();
@@ -603,21 +610,22 @@ function show(k){if(k=='menu'||k=='setup'){clearInterval(tm);if(M&&M.st=='live')
 function render(){if(!G||cur=='menu'||cur=='setup')return;CH={};const c=G.clubs[G.me];document.documentElement.style.setProperty('--club',c.col=='#111'||c.col=='#121212'?'#2b2b33':c.col);
  const active=cur=='player'?back:cur;
  $('side').innerHTML=`<div class="brand">STM<span>27</span></div>`+NAV.map(([k,n])=>`<button class="${active==k?'on':''}" onclick="show('${k}')"><svg viewBox="0 0 24 24"><path d="${ICO[k]}"/></svg><span>${n}${k=='inbox'&&unread()?`<sup> ${unread()}</sup>`:''}</span></button>`).join('');
- const due=fixture()&&(!M||M.st!='ft');
- $('top').innerHTML=`${crest(c,30)}<div style="min-width:0"><div class="cn">${esc(c.name)}</div><div class="mut">${dateStr(G.week)}</div></div><div class="sp"></div><div class="stat hide"><span class="mut">Position</span><b>${ord(myPos())} · ${c.s.pt} pts</b></div><div class="stat hide"><span class="mut">Budget</span><b>${M$(G.money)}</b></div><button class="btn p" id="cont" ${inMatch()?'disabled':''} onclick="goOn()">${due?(cur=='match'?'Kick off':'Match day ▸'):'Continue ▸'}</button>`;
+ const busy=!played$()&&wk().left>0,due=!played$()&&fixture();
+ $('top').innerHTML=`${crest(c,30)}<div style="min-width:0"><div class="cn">${esc(c.name)}</div><div class="mut">${today()}</div></div><div class="sp"></div><div class="stat hide"><span class="mut">Position</span><b>${ord(myPos())} · ${c.s.pt} pts</b></div><div class="stat hide"><span class="mut">Budget</span><b>${M$(G.money)}</b></div><button class="btn p" id="cont" ${inMatch()?'disabled':''} onclick="goOn()">${busy?(cur=='home'?'Next day ▸':'Training week ▸'):due?(cur=='match'?'Kick off':'Match day ▸'):'Continue ▸'}</button>`;
  RN[cur]()}
-function goOn(){if(inMatch())return;if(fixture()&&(!M||M.st!='ft')){if(cur!='match')return show('match');return kick()}
- const played=M&&M.st=='ft';if(endWeek()&&G){if(cur=='match'||cur=='player')show('home');else render();if(played)showAd()}}
+function goOn(){if(inMatch()||dayBusy||window.adOn)return;
+ if(!played$()){if(wk().left>0){if(cur!='home')return show('home');return doDay(-1)}if(fixture()){if(cur!='match')return show('match');return kick()}}
+ const played=played$();if(endWeek()&&G){if(cur=='match'||cur=='player')show('home');else render();if(played)showAd()}}
 // ================= SCREENS =================
 const C1='#b9a0ff',C2='#34d399',C3='#fbbf24',C4='#f87171';
 // ---------- home ----------
 RN.home=()=>{const c=G.clubs[G.me],f=fixture(),ev=curEv(),cup=ev.t=='C'?getCup(ev.cup):null,o=f&&G.clubs[f[0]==G.me?f[1]:f[0]],tb=table(c.lg),i=tb.indexOf(c),from=cl(i-3,0,Math.max(0,tb.length-7));
  const sq=sen(G.me),conc=[...sq.filter(p=>p.inj).map(p=>[p,`<span class="red">${esc(p.injN||'Injured')}</span>`]),...sq.filter(p=>p.ban>0).map(p=>[p,'<span class="amber">Suspended</span>']),...sq.filter(p=>!p.inj&&p.cond<75).map(p=>[p,`<span class="amber">Tired ${p.cond}%</span>`]),...sq.filter(p=>p.mor<45).map(p=>[p,'<span class="amber">Unhappy</span>'])].slice(0,6);
  const top=sq.filter(p=>p.ap).sort((a,b)=>avgR(b)-avgR(a)).slice(0,5);
- const next=f?`<div style="display:flex;align-items:center;justify-content:space-around;text-align:center;gap:8px"><div>${crest(G.clubs[f[0]],44)}<div><b>${esc(G.clubs[f[0]].name)}</b></div>${dots(G.clubs[f[0]].form)}</div><div class="big mut">v</div><div>${crest(G.clubs[f[1]],44)}<div><b>${esc(G.clubs[f[1]].name)}</b></div>${dots(G.clubs[f[1]].form)}</div></div>
-  <div class="kv" style="margin-top:8px"><span class="mut">Competition</span><b>${cup?esc(cup.name)+', '+cup.rounds[ev.i]:LG[c.lg]}</b></div>${kv('Venue',(f[0]==G.me?'Home':'Away')+' · '+esc(G.clubs[f[0]].st))}${kv('Strength (us v them)',strength(G.me)+' v '+strength(o.id))}<button class="btn p wide" onclick="show('match')">Go to match</button>`
+ const next=played$()?`<p class="mut">Full time. Press Continue to move on.</p>`:f?`<div style="display:flex;align-items:center;justify-content:space-around;text-align:center;gap:8px"><div>${crest(G.clubs[f[0]],44)}<div><b>${esc(G.clubs[f[0]].name)}</b></div>${dots(G.clubs[f[0]].form)}</div><div class="big mut">v</div><div>${crest(G.clubs[f[1]],44)}<div><b>${esc(G.clubs[f[1]].name)}</b></div>${dots(G.clubs[f[1]].form)}</div></div>
+  <div class="kv" style="margin-top:8px"><span class="mut">Competition</span><b>${cup?esc(cup.name)+', '+cup.rounds[ev.i]:LG[c.lg]}</b></div>${kv('Venue',(f[0]==G.me?'Home':'Away')+' · '+esc(G.clubs[f[0]].st))}${kv('Strength (us v them)',strength(G.me)+' v '+strength(o.id))}${wk().left?`<p class="mut" style="margin-top:8px">Kick-off in ${wk().left} day${wk().left>1?'s':''}.</p>`:`<button class="btn p wide" onclick="show('match')">Go to match</button>`}`
   :`<p class="mut">No fixture this week. Training carries on.</p><button class="btn p wide" onclick="goOn()">Continue</button>`;
- $('main').innerHTML=`<div class="grid">${panel('Next match',next,'c5')}
+ $('main').innerHTML=`<div class="grid">${weekPanel()}${panel('Next match',next,'c5')}
  ${panel('League',`<table><tbody>${tb.slice(from,from+7).map(x=>`<tr class="${x.id==G.me?'me':''}" onclick="show('comps')"><td>${tb.indexOf(x)+1}</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis">${esc(x.name)}</td><td class="num">${x.s.p}</td><td class="num">${x.s.gf-x.s.ga}</td><td class="num"><b>${x.s.pt}</b></td></tr>`).join('')}</tbody></table>`,'c4')}
  ${panel('Board',`<div class="big">${G.conf}%</div><div class="mut">Confidence · target top ${tgt()}</div><div class="bar" style="margin:6px 0 10px"><i style="width:${G.conf}%"></i></div>${lineChart({series:[{name:'Confidence',color:C1,data:G.confHist}],min:0,max:100,h:110,w:300,area:1})}<button class="btn wide" onclick="boardM()">Meet the board</button>`,'c3')}
  ${panel('League position by week',lineChart({series:[{name:'Position',color:C2,data:G.posHist.map(x=>x[1])}],labels:G.posHist.map(x=>x[0]),min:1,max:tb.length,invert:1,tipFmt:v=>ord(v),h:180}),'c6')}
@@ -626,7 +634,7 @@ RN.home=()=>{const c=G.clubs[G.me],f=fixture(),ev=curEv(),cup=ev.t=='C'?getCup(e
  ${panel('Squad concerns',conc.map(([p,t])=>`<div class="li" onclick="openP(${p.id})">${posTag(p)}<div class="g">${esc(p.n)}</div>${t}</div>`).join('')||'<p class="mut">Everyone is fit and happy.</p>','c4')}
  ${panel('Top performers',top.map(p=>`<div class="li" onclick="openP(${p.id})">${posTag(p)}<div class="g">${esc(p.n)}<div class="mut">${p.ap} apps · ${p.g}G ${p.a}A</div></div>${rat(avgR(p))}</div>`).join('')||'<p class="mut">No matches played yet.</p>','c4')}
  ${panel('News',G.news.slice(0,8).map(n=>`<div class="kv"><span>${esc(n)}</span></div>`).join(''),'c12')}</div>`;
- if(cup&&f)guide('Cup match day',`${cup.name}, ${cup.rounds[ev.i]}, against ${o.name}.`)};
+ if(cup&&f&&!played$()&&!wk().left)guide('Cup match day',`${cup.name}, ${cup.rounds[ev.i]}, against ${o.name}.`)};
 
 // ---------- squad ----------
 let sqS={k:'pos',d:1},sqF='all',sqV='general';
@@ -680,11 +688,11 @@ function talk(id,k){const p=G.players[id];if(p.talkW==G.season*100+G.week)return
  else if(k=='push'){const good=['Professional','Determined','Ambitious','Born Leader'].includes(p.pers);d=form<6.6&&good?6:good?0:-8;t=d>0?'He takes it on board and wants to prove a point.':d==0?'He accepts it quietly.':'He reacts badly.'}
  else{const top=sen(G.me).sort((a,b)=>b.r-a.r).slice(0,13).includes(p);d=top?6:1;p.promised=1;t=top?'He is grateful for your trust.':'He is not sure he believes you.'}
  p.mor=cl(p.mor+d,15,100);save();toast(t);render()}
-function renew(id){const p=G.players[id],dem=Math.round(wage(p)*(p.ctr<=1?1.25:1.12)*(p.mor<45?1.3:1)*(G.mst=='Transfer Guru'?.94:1)/50)*50;
+function renew(id){if(G.players[id].renewS===G.season)return toast('He already signed a new deal this season');const p=G.players[id],dem=Math.round(wage(p)*(p.ctr<=1?1.25:1.12)*(p.mor<45?1.3:1)*(G.mst=='Transfer Guru'?.94:1)/50)*50;
  modal(`<h2>New contract: ${esc(p.n)}</h2><p>His agent is asking for around <b>${M$(dem)}</b> a week.</p><div class="kv"><span>Your offer</span><b id="nl">${M$(dem)}</b></div><input type="range" id="ns" min="${Math.round(dem*.8/50)*50}" max="${Math.round(dem*1.4/50)*50}" step="50" value="${dem}" oninput="$('nl').textContent=M$(+this.value)"><select id="ny" style="margin-top:8px">${[1,2,3,4,5].map(y=>`<option ${y==3?'selected':''} value="${y}">${y} year${y>1?'s':''}</option>`).join('')}</select><button class="btn p wide" onclick="doRenew(${id},${dem})">Offer</button><button class="btn wide" onclick="closeM()">Cancel</button>`)}
-function doRenew(id,dem){const p=G.players[id],w=+$('ns').value,y=+$('ny').value;if(w<dem*(y>=4&&p.age>30?.92:.97)){p.mor=cl(p.mor-3,15,100);return toast('Rejected. He wants more.')}if(p.age>=33&&y>2)p.mor=cl(p.mor+4,15,100);p.w=w;p.ctr=y;p.mor=cl(p.mor+8,15,100);news(`${p.n} signed a new ${y}-year contract.`);save();closeM();render();toast('Contract signed')}
+function doRenew(id,dem){const p=G.players[id],w=+$('ns').value,y=+$('ny').value;if(w<dem*(y>=4&&p.age>30?.92:.97)){p.mor=cl(p.mor-3,15,100);return toast('Rejected. He wants more.')}if(p.age>=33&&y>2)p.mor=cl(p.mor+4,15,100);p.w=w;p.ctr=y;p.renewS=G.season;p.mor=cl(p.mor+8,15,100);news(`${p.n} signed a new ${y}-year contract.`);save();closeM();render();toast('Contract signed')}
 function promote(id){if(sen(G.me).length>=30)return toast('First team is full (30)');const p=G.players[id];p.acad=false;p.ctr=3;giveNo(p);news(`${p.n} promoted from the academy.`);save();render();toast('Promoted')}
-function release(id){if(!confirm('Release this player?'))return;delete G.players[id];save();show('training')}
+function release(id){ask('Release this player?',()=>{delete G.players[id];save();show('training')})}
 
 // ---------- tactics ----------
 let SEL=null;
@@ -721,17 +729,43 @@ RN.training=()=>{let h=`<div class="pt"><h1>Training</h1></div>${tabs([['plan','
  else{const a=aca(G.me).sort((x,y)=>y.pot-x.pot);h+=`<div class="mut" style="margin-bottom:8px">Academy level ${G.acLvl}/5. Players graduate at 19. Upgrade through the board's facility projects.</div>`+(a.length?ptable(a,[['Prospect',p=>p.n,p=>pname(p)],['Pos',POSI,posTag],['Age',p=>p.age,p=>p.age,1],['Ability',p=>p.r,p=>Math.round(p.r),1],['Potential',p=>p.pot,p=>starsOf(p.pot)],['Progress',p=>p.r/p.pot,p=>`<span class="cbar" style="width:80px"><i class="good" style="width:${p.r/p.pot*100}%"></i></span>`]],{},'noop'):'<p class="mut">No prospects. Scouts will find new ones.</p>')}
  $('main').innerHTML=h};
 const noop=()=>{};
+// ================= MATCH WEEK: one day at a time =================
+const DAYMS=864e5,wkKey=()=>G.season*100+G.week;
+function wk(){const k=wkKey();if(!G.day||G.day.k!==k){const n=G.week?cl(Math.round((gameDate(G.week)-gameDate(G.week-1))/DAYMS),3,7):6;G.day={k,n,left:n,log:[],prep:{att:0,mid:0,def:0}}}return G.day}
+const played$=()=>G.done===wkKey();
+const dayDate=left=>new Date(gameDate(G.week)-left*DAYMS);
+const today=()=>dayDate(played$()?0:wk().left).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const oppNow=()=>{const f=fixture();return f&&G.clubs[f[0]==G.me?f[1]:f[0]]};
+function dayPlan(){const d=wk(),o=oppNow();
+ if(d.left==1&&o){const q=PRESS[G.week%PRESS.length];return{t:'Press conference',d:'"'+q[0]+'"',opts:q[1].map(a=>({l:a[0],mor:a[1],conf:a[2],cond:2}))}}
+ if(d.left==2&&o){const k=sen(o.id).sort((a,b)=>b.r-a.r).slice(0,3).map(p=>p.n+' ('+p.role+')').join(', ');return{t:'Opposition report: '+o.name,d:(k?'Danger men: '+k+'. ':'')+'Form: '+(o.form.join(' ')||'none yet')+'. What do we work on?',opts:[{l:'Stop their attack',h:'Defence boost on match day',prep:['def',.02]},{l:'Break their defence',h:'Attack boost on match day',prep:['att',.02]},{l:'Win the midfield',h:'Midfield boost on match day',prep:['mid',.02]}]}}
+ if(d.left==d.n&&G.week)return{t:'Recovery day',d:'The players are back in after the last game.',opts:[{l:'Recovery session',h:'Fitness +5',cond:5},{l:'Day off',h:'Morale +2, fitness +2',mor:2,cond:2},{l:'Video review',h:'Small midfield boost',prep:['mid',.01],cond:1}]};
+ return{t:'Training ground',d:'Choose today\'s session.',opts:[{l:'Attacking drills',h:'Attack boost, fitness -2',prep:['att',.012],cond:-2},{l:'Defensive shape',h:'Defence boost, fitness -2',prep:['def',.012],cond:-2},{l:'Possession work',h:'Midfield boost, fitness -2',prep:['mid',.012],cond:-2},{l:'Rest the legs',h:'Fitness +4',cond:4}]}}
+function dayNote(){const s=sen(G.me),o=oppNow(),n=[];const tired=s.filter(p=>!p.inj&&G.xi.includes(p.id)).sort((a,b)=>a.cond-b.cond)[0],hurt=s.find(p=>p.inj),hot=s.filter(p=>p.mr.length).sort((a,b)=>b.mr[b.mr.length-1][0]-a.mr[a.mr.length-1][0])[0];
+ if(tired&&tired.cond<90)n.push(`Fitness coach: ${tired.n} is at ${tired.cond}%.`);if(hurt)n.push(`Physio: ${hurt.n} is still out (${hurt.injN||'injury'}).`);if(hot)n.push(`${hot.n} is sharp after a strong last game.`);if(o)n.push(`Supporters are talking about the ${o.name} game.`);n.push('A good, focused day at the training ground.','The dressing room is in a steady mood.');return P(n)}
+let dayBusy=0;
+function doDay(i){if(dayBusy||!G||window.adOn||played$())return;const d=wk();if(d.left<=0)return;const p0=dayPlan(),o=p0.opts[i]||{l:'Assistant took charge',cond:2},date=today();
+ sen(G.me).forEach(p=>{if(o.mor)p.mor=cl(p.mor+o.mor,15,100);if(o.cond&&!p.inj)p.cond=cl(p.cond+o.cond,0,100)});if(o.conf)G.conf=cl(G.conf+o.conf,0,100);if(o.prep){const[k,v]=o.prep;d.prep[k]=Math.min(.03,d.prep[k]+v)}
+ const note=dayNote();d.left--;d.log.unshift(`${date.split(',')[0]}: ${o.l}. ${note}`);save();dayBusy=1;
+ const e=document.createElement('div');e.className='dayfx';e.innerHTML=`<div class="mut">${date}</div><b>${esc(o.l)}</b><p>${esc(note)}</p><i></i>`;document.body.appendChild(e);
+ setTimeout(()=>{e.remove();dayBusy=0;render()},1200)}
+function weekPanel(){if(played$())return'';const d=wk(),o=oppNow(),p=d.left?dayPlan():null;
+ const chips=Array.from({length:d.n+1},(_,i)=>{const l=d.n-i;return`<span class="${l>d.left?'past':l==d.left?'now':''}">${l?dayDate(l).toLocaleDateString('en-GB',{weekday:'short'}):o?'MATCH':'END'}</span>`}).join('');
+ const body=p?`<h2>${esc(p.t)}</h2><p class="mut" style="margin-bottom:8px">${esc(p.d)}</p><div class="opts">${p.opts.map((x,i)=>`<button class="opt" onclick="doDay(${i})"><b>${esc(x.l)}</b>${x.h?`<div class="mut">${x.h}</div>`:''}</button>`).join('')}</div>`
+  :`<h2>${o?'Match day':'Week complete'}</h2><button class="btn p wide" onclick="goOn()">${o?'Go to the stadium':'Continue'}</button>`;
+ return panel(d.left?`${d.left} day${d.left>1?'s':''} to ${o?'match day':'next week'}`:'Today','<div class="days">'+chips+'</div>'+body+d.log.slice(0,3).map(t=>`<div class="kv"><span class="mut">${esc(t)}</span></div>`).join(''),'c12')}
+
 // ================= MATCH DAY =================
 let spd=1,mTab='commentary';
 const setMTab=k=>{mTab=k;render()};
 function prepMatch(){const f=fixture();if(f&&(!M||M.week!==G.week)){M=newMatch(f[0],f[1],true,curEv().t=='C');M.week=G.week}}
-function refreshPre(){if(M&&M.st=='pre'){const old=M;M=newMatch(old.h,old.a,true,old.cf);M.week=old.week;M.press=old.press}}
-function kick(){if(!M||M.st!='pre')return;refreshPre();M.st='live';mTab='commentary';say(M,`Kick-off! ${G.clubs[M.h].name} v ${G.clubs[M.a].name} at ${G.clubs[M.h].st}.`,'sys');runM()}
+function refreshPre(){if(M&&M.st=='pre'){const old=M;M=newMatch(old.h,old.a,true,old.cf);M.week=old.week}}
+function kick(){if(!M||M.st!='pre'||played$()||wk().left>0)return;showAd();refreshPre();M.st='live';mTab='commentary';say(M,`Kick-off! ${G.clubs[M.h].name} v ${G.clubs[M.a].name} at ${G.clubs[M.h].st}.`,'sys');runM()}
 let held=0;
 document.addEventListener('pointerdown',()=>held=Date.now(),true);['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>held=0,true));
 function runM(){clearInterval(tm);M.st='live';render();tm=setInterval(()=>{if(window.adOn)return;for(let i=0;i<spd&&M.st=='live';i++){step();if(M.st=='live'&&injStop())return}
  // never redraw under a finger, or the tap is lost
- if(M.st!='live'||Date.now()-held>1500)render()},650)}
+ if(M.st!='live'||Date.now()-held>1500)render()},900)}
 // pause and open the bench when one of your players gets hurt
 function injStop(){const k=M.ut;if(k<0||M.nsub[k]>=5||!M.bench[k].filter(avail).length)return false;const p=onp(M,k).find(p=>M.ps[p.id].hurt&&!M.ps[p.id].told);if(!p)return false;M.ps[p.id].told=1;openSubs(p.id);return true}
 let SO=null,SI=null;
@@ -743,23 +777,23 @@ function drawSubs(){const k=M.ut,left=5-M.nsub[k],o=SO&&G.players[SO],inn=SI&&G.
 function subDone(){closeM();if(M.st=='paused')runM();else render()}
 function pauseM(){clearInterval(tm);M.st='paused';render()}
 function step(){tick(M);if(M.min==45&&!M.hts){M.hts=1;say(M,`Half-time: ${M.sc[0]}-${M.sc[1]}.`,'sys');M.st='ht';clearInterval(tm)}else if(M.min>=M.end){say(M,`Full time: ${G.clubs[M.h].name} ${M.sc[0]}-${M.sc[1]} ${G.clubs[M.a].name}.`,'sys');M.st='ft';clearInterval(tm);finishMatch()}}
-function skipM(){clearInterval(tm);if(M.st!='ft'){M.st='live';while(M.st!='ft'){step();if(M.st=='ht')M.st='live'}}render()}
-function cycleSpd(){spd=spd==1?3:spd==3?8:1;render()}
+function skipM(){clearInterval(tm);if(M.st!='ft'){M.st='live';while(M.st=='live')step()}render()}
+function cycleSpd(){spd=spd==1?2:spd==2?4:1;render()}
 function doSub(){const o=G.players[SO],i=G.players[SI],k=M.ut;if(!o||!i)return;if(M.nsub[k]>=5)return toast('All five substitutions used');if((o.role=='GK')!=(i.role=='GK'))return toast('Keepers can only swap with keepers');if(subIn(M,k,o,i)){toast(short(i)+' is on for '+short(o));SO=SI=null;render();drawSubs()}}
 const PRESS=[["Are you confident about today?",[["We will win, no doubt.",5,-2],["We respect them but we are ready.",2,1],["They are favourites.",-3,2]]],["Some say your players lack hunger. Your response?",[["I trust every one of them.",5,0],["They have to prove it today.",-1,3],["No comment.",0,-1]]],["What is the target this season?",[["The title. Nothing less.",4,-1],["One match at a time.",1,1],["We are building for the future.",-1,0]]]];
-function pressM(){const q=PRESS[G.week%PRESS.length];modal(`<h2>Press conference</h2><p>"${q[0]}"</p>${q[1].map((a,i)=>`<button class="btn wide" onclick="answer(${i})">${a[0]}</button>`).join('')}`)}
-function answer(i){const a=PRESS[G.week%PRESS.length][1][i];sen(G.me).forEach(p=>p.mor=cl(p.mor+a[1],15,100));G.conf=cl(G.conf+a[2],0,100);M.press=1;closeM();refreshPre();render();toast(`Squad morale ${a[1]>0?'up':a[1]<0?'down':'unchanged'} · board ${a[2]>0?'pleased':a[2]<0?'unimpressed':'unmoved'}`)}
 function pitch2d(){const d=[0,1].map(k=>{const xy=slotXY(M.forms[k]);return M.xs[k].map((p,i)=>{let x=(92-xy[i][1])/92*100*.55+4,y=xy[i][0]*.6;x+=(M.ball[0]-(k?100-x:x))*(i?.22:.04)*(k?-1:1);if(k)x=100-x;y+=(M.ball[1]*.6-y)*(i?.15:.05);return`<circle cx="${cl(x,2,98)*1.05}" cy="${cl(y,2,58)}" r="1.9" fill="${k?'#fff':G.clubs[M.h].col}" stroke="${k?G.clubs[M.a].col:'#fff'}" stroke-width=".8" opacity="${p?1:0}"/>`}).join('')}).join('');
  return `<svg class="live2d" viewBox="0 0 105 60"><g fill="none" stroke="#ffffff40" stroke-width=".3"><rect x="1" y="1" width="103" height="58"/><path d="M52.5 1v58M1 14h16v32H1M104 14H88v32h16"/><circle cx="52.5" cy="30" r="9"/></g>${d}<circle cx="${M.ball[0]*1.05}" cy="${M.ball[1]*.6}" r="1.2" fill="#fde047"/></svg>`}
-RN.match=()=>{prepMatch();const ev=curEv(),f=fixture(),done=M&&M.week===G.week&&M.st=='ft';
+RN.match=()=>{if(played$()&&!(M&&M.st=='ft')){const r=G.res[0];$('main').innerHTML=panel('Full time',`<h2>${esc(G.clubs[r.h].name)} ${r.sc[0]}-${r.sc[1]} ${esc(G.clubs[r.a].name)}</h2><button class="btn p wide" onclick="goOn()">Continue</button>`);return}
+ if(!played$()&&wk().left>0){const o=oppNow();$('main').innerHTML=panel('Match day',`<h2>${o?esc(o.name)+' in '+wk().left+' day'+(wk().left>1?'s':''):'No fixture this week'}</h2><p class="mut">Work through the week before kick-off.</p><button class="btn p wide" onclick="show('home')">Back to the training week</button><button class="btn wide" onclick="show('tactics')">Team selection</button>`);return}
+ prepMatch();refreshPre();const ev=curEv(),f=fixture(),done=M&&M.week===G.week&&M.st=='ft';
  if(!f&&!done){$('main').innerHTML=panel('Match day','<p class="mut">No fixture this week.</p><button class="btn p wide" onclick="goOn()">Continue</button>');return}
  const m=M,hc=G.clubs[m.h],ac=G.clubs[m.a],cup=ev.t=='C'?getCup(ev.cup):null,my=m.ut,st=m.st;
  const sc=k=>m.goals.filter(g=>g.k==k).map(g=>`${esc(short(g.s))} ${g.m}'`).join(', ');
  let h=`<div class="score"><div><div class="tm" style="justify-content:flex-end">${esc(hc.name)} ${crest(hc,30)}</div><div class="scorers">${sc(0)}</div></div><div><div class="sc">${m.sc[0]} - ${m.sc[1]}</div><div class="mut">${st=='pre'?(cup?cup.rounds[ev.i]:'Kick-off'):st=='ft'?'Full time':st=='ht'?'Half-time':m.min+"'"}</div></div><div><div class="tm">${crest(ac,30)} ${esc(ac.name)}</div><div class="scorers">${sc(1)}</div></div></div>`;
  const subB=m.ut<0?'':`<button class="btn p" onclick="openSubs()">Subs ${m.nsub[m.ut]}/5</button>`;
- const ctl=st=='pre'?`<button class="btn p" onclick="kick()">Kick off</button><button class="btn" onclick="show('tactics')">Team selection</button><button class="btn" onclick="pressM()" ${m.press?'disabled':''}>Press conference</button>`
-  :st=='live'?`${subB}<button class="btn" onclick="pauseM()">Pause</button><button class="btn" onclick="cycleSpd()">Speed x${spd}</button><button class="btn" onclick="skipM()">Skip to full time</button>`
-  :st=='ft'?`<button class="btn p" onclick="goOn()">Continue ▸</button>`:`${subB}<button class="btn p" onclick="${st=='ht'?'showAd();':''}runM()">${st=='ht'?'Start second half':'Resume'}</button><button class="btn" onclick="skipM()">Skip to full time</button>`;
+ const ctl=st=='pre'?`<button class="btn p" onclick="kick()">Kick off</button><button class="btn" onclick="show('tactics')">Team selection</button>`
+  :st=='live'?`${subB}<button class="btn" onclick="pauseM()">Pause</button><button class="btn" onclick="cycleSpd()">Speed x${spd}</button><button class="btn" onclick="skipM()">Skip to ${m.hts?'full time':'half-time'}</button>`
+  :st=='ft'?`<button class="btn p" onclick="goOn()">Continue ▸</button>`:`${subB}<button class="btn p" onclick="${st=='ht'?'showAd();':''}runM()">${st=='ht'?'Start second half':'Resume'}</button><button class="btn" onclick="skipM()">Skip to ${m.hts?'full time':'half-time'}</button>`;
  h+=`<div class="acts" style="margin-bottom:8px">${ctl}</div>`;
  if(st=='pre'){const o=my?0:1;h+=`<div class="grid">${[0,1].map(k=>panel(esc(G.clubs[k?m.a:m.h].name)+' · '+m.forms[k],m.xs[k].map((p,i)=>p?`<div class="li" onclick="openP(${p.id})"><span class="pos ${p.pos}">${FM[m.forms[k]][i]}</span><div class="g">${esc(p.n)}</div>${cbar(p.cond)}<b>${Math.round(p.r)}</b></div>`:'').join(''),'c6')).join('')}</div>`;$('main').innerHTML=h;return}
  h+=tabs([['commentary','Commentary'],['stats','Stats'],['ratings','Ratings'],...(st=='ft'?[]:[['tactics','Tactics']])],mTab,'setMTab');
@@ -839,7 +873,7 @@ RN.manager=()=>{const m=MGRS.find(x=>x.k==G.look)||MGRS[0],r=G.rec;
  ${panel('Career record',`${kv('Played',r.p)}${kv('Won / Drawn / Lost',`${r.w} / ${r.d} / ${r.l}`)}${kv('Win rate',(r.p?Math.round(r.w/r.p*100):0)+'%')}${lineChart({series:[{name:'Board confidence',color:C1,data:G.confHist}],min:0,max:100,h:120,area:1})}<button class="btn wide" onclick="boardM()">Meet the board</button>`,'c4')}
  ${panel('Trophy cabinet',G.trophies.map(t=>`<div class="tro"><img src="${t.img}" onerror="this.style.display='none'"><div><b>${esc(t.t)}</b><div class="mut">${t.s}/${String(t.s+1).slice(2)} · ${esc(t.sub)}</div></div></div>`).join('')||'<p class="mut">No trophies yet.</p>','c4')}
  ${panel('Options',`<div class="mut">Music volume</div><input type="range" min="0" max="100" value="${Math.round($('au').volume*100)}" oninput="$('au').volume=this.value/100"><div class="acts" style="margin-top:10px"><button class="btn" onclick="bgm()">Music on / off</button><button class="btn" onclick="save();show('menu')">Save & main menu</button><button class="btn d" onclick="quit()">Delete career</button></div>`,'c12')}</div>`};
-function quit(){if(confirm('Delete this career?')){localStorage.removeItem(SAVE);G=null;show('menu')}}
+function quit(){ask('Delete this career?',()=>{localStorage.removeItem(SAVE);G=null;show('menu')})}
 function boardM(){const p=G.conf;modal(`<div class="splashimg"><img src="PATCH/SPLASHSCREEN/meetboard.png" onerror="this.remove()"><h2>Board meeting · ${p}% ${p>=75?'Strong':p>=50?'Steady':p>=30?'Under pressure':'Danger'}</h2></div><button class="btn wide" onclick="bTalk('obj')">Discuss objectives</button><button class="btn wide" onclick="bTalk('funds')">Ask for transfer funds</button><button class="btn wide" onclick="bTalk('pat')">Ask for patience</button><button class="btn wide" onclick="show('finance');closeM()">Facility projects</button><button class="btn wide" onclick="jobMenu()">Look for a new job</button><button class="btn wide" onclick="closeM()">Close</button>`)}
 function bTalk(k){let t;if(k=='obj')t=`"The target is top ${tgt()} and you are ${ord(myPos())}. ${myPos()<=tgt()?'We are happy.':'We expect better.'}"`;
  else if(G.bqd[k])t='"You have already asked about that this season."';
@@ -868,7 +902,8 @@ function drawSetup(){const m=MGRS.find(x=>x.k==S.look);let b='';
  else{const list=S.list.filter(c=>c.lg==S.lg).sort((a,b)=>b.rep-a.rep);b=`<div class="mut">Country</div><select style="margin-bottom:8px" onchange="setS('ct',this.value)">${WORLD.map(w=>`<option value="${w.k}" ${w.k==S.ct?'selected':''}>${w.n}</option>`).join('')}</select>${tabs(ladder(S.ct).map(k=>[k,LG[k]]),S.lg,'setSLg')}<div class="tw"><table><thead><tr><th>Club</th><th>Reputation</th><th class="num">Budget</th><th>Stadium</th></tr></thead><tbody>${list.map(c=>`<tr class="${S.club==c.id?'me':''}" onclick="setS('club','${c.id}')"><td>${crest(c,18)} <b>${esc(c.name)}</b></td><td><span class="stars">${'★'.repeat(Math.max(1,Math.round(c.rep/2)))}<i>${'★'.repeat(5-Math.max(1,Math.round(c.rep/2)))}</i></span></td><td class="num">${M$(c.budget)}</td><td class="mut">${esc(c.st)}</td></tr>`).join('')}</tbody></table></div><button class="btn p wide" style="position:sticky;bottom:0" ${S.club?'':'disabled'} onclick="startNew()">${S.club?'Start career at '+esc(S.list.find(c=>c.id==S.club).name):'Select a club'}</button>`}
  $('setup').innerHTML=`<div class="wrap"><div class="pt"><h1>New career · ${S.step?'Club':'Manager'}</h1><button class="btn" onclick="${S.step?"setS('step',0)":"show('menu')"}">◂ Back</button></div>${b}</div>`}
 const setSLg=k=>setS('lg',k);
-function startNew(){if(!S.club)return;if(readSave()&&!confirm('Replace your saved career?'))return;M=null;
+function startNew(){if(!S.club)return;if(readSave())return ask('Replace your saved career?',beginNew);beginNew()}
+function beginNew(){M=null;
  newCareer(S.club,{name:S.name.trim()||'The Gaffer',nat:S.nat,style:S.style,look:S.look,fm:S.fm});show('home');signing(G.clubs[S.club])}
 function signing(c){const d=document.createElement('div');d.className='signing';d.innerHTML=`<div class="pn" style="width:min(460px,100%);text-align:center;padding:24px"><h3>Career begins</h3>${crest(c,70)}<h2 style="font-size:30px">${esc(c.name)}</h2><p class="mut">You have signed as manager. ${LG[c.lg]}.</p><button class="btn p wide" onclick="this.closest('.signing').remove();showAd()">Enter club</button></div>`;document.body.appendChild(d)}
 function intro(){try{if(localStorage.getItem('stm27-intro'))return}catch(e){}const lines=["Hi, I'm Saske. Welcome to Soccer Team Manager 2027.",'Please provide feedback on your game experience.'];let i=0;const e=document.createElement('div');e.className='sk-intro';document.body.appendChild(e);
@@ -912,7 +947,7 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
   })(document, "script", "gamemonetize-sdk");
 
   // one shared cooldown so ads never stack up between matches
-  var AD_GAP = 120000, lastAd = 0;
+  var AD_GAP = 90000, lastAd = 0;
   function showAd() {
     if (Date.now() - lastAd < AD_GAP) return;
     if (typeof sdk !== "undefined" && typeof sdk.showBanner === "function") {
@@ -922,4 +957,113 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
   }
 </script>
 
+<style>#lu{display:block;position:fixed;inset:0;z-index:99999;overflow:auto;padding:12px;background:#0c1a12;color:#e8f2ea;font:15px system-ui}#lu div.c{background:#15291d;padding:10px;margin:6px 0;border-radius:6px}#lu button,#lu input,#lu select{font:inherit;padding:6px;margin:2px;max-width:100%;background:#15291d;color:#e8f2ea;border:1px solid #4fd68c;border-radius:4px}#lu a{color:#4fd68c}#lu b.bot{font-size:11px;border:1px solid;padding:0 4px}</style>
+<div id="lu"><h2>Live Universe</h2><div id="clock"></div><nav id="nav"></nav><div id="lumain">Loading…</div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(()=>{
+const firebaseConfig = { apiKey: "AIzaSyAZB-CkeTvNkiFCLAAZvx3fcnin12LmdiA", authDomain: "lks-saske.firebaseapp.com", projectId: "lks-saske", storageBucket: "lks-saske.firebasestorage.app", messagingSenderId: "813412754922", appId: "1:813412754922:web:9566aa67c77e27c2c77e93" };
+let auth,db;try{firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore()}catch(x){document.getElementById('lumain').textContent='Could not reach Firebase. Open the game from your website with internet on.'}
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),eur=n=>'€'+Math.round(n).toLocaleString();
+const seeded=(s,f)=>{const old=Math.random,g=G;Math.random=rng(s);try{return f()}finally{Math.random=old;G=g}};
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const rng=s=>{let a=hash(s);return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}};
+const D=864e5,MIN=6e4,now0=new Date(),Y=now0.getUTCFullYear(),MO=now0.getUTCMonth(),S=Y+'-'+(MO+1),T0=Date.UTC(Y,MO,4),STEP=(Date.UTC(Y,MO+1,1)-T0)/38;
+const kick=r=>T0+r*STEP;
+function round(r){let a=[...Array(20).keys()],k=r%19;const rest=a.slice(1);a=[0,...rest.slice(k),...rest.slice(0,k)];return[...Array(10)].map((_,i)=>{const p=[a[i],a[19-i]];return(r+i)%2^(r>18)?p.reverse():p})}
+let W,CL;const done={};
+function buildWorld(){seeded('world'+S,()=>{const all=genClubs(),ct=WORLD[0].k;G={v:5,ct,me:null,nid:0,nm:{},players:{},clubs:{}};
+ all.forEach(c=>G.clubs[c.id]={...c,sq:1,s:{p:0,w:0,d:0,l:0,gf:0,ga:0,pt:0},form:[]});
+ const top=all.filter(c=>c.lg==ct+'1').slice(0,20);
+ const need={GK:['GK','GK','GK'],DEF:['CB','CB','CB','CB','RB','RB','LB','LB'],MID:['DM','DM','CM','CM','CM','AM','AM'],ATT:['ST','ST','ST','RW','RW','LW','LW']};
+ top.forEach(({id})=>{const c=G.clubs[id],b=base(c);for(const pos in need){const have=sen(id).filter(p=>p.pos==pos).map(p=>p.role);need[pos].forEach(role=>{const i=have.indexOf(role);if(i>=0){have.splice(i,1);return}if(sen(id).filter(p=>p.pos==pos).length<need[pos].length)mkP(id,pos,b+R(-8,4),R(18,33),{role})})}sen(id).forEach(giveNo)});
+ Object.values(G.players).forEach(p=>p.home=p.club);W=G;CL=top.map((c,i)=>({id:i,cid:c.id,n:c.name,r:Math.round(c.rep*10),price:Math.round(c.budget*8)}))})}
+let me,P={},players={},clubs={},acts={},msgs=[],tab='Matches';
+const mid=(r,h)=>S+'_'+r+'_'+h;
+/* the game's own engine, seeded so every phone sees the same match */
+function sim(r,h,a,upto){const key=mid(r,h);return seeded(key,()=>{G=W;const ids=[CL[h].cid,CL[a].cid],mv=moves().filter(v=>v.r<=r),_=mv.forEach(v=>W.players[v.pid].club=CL[v.to].cid),m=newMatch(ids[0],ids[1],false,false),x=[h,a].map(c=>acts[key+'_'+c]||{}),human=[h,a].map(c=>!!clubs[c]?.mgr);
+ [0,1].forEach(k=>{if(human[k])m.nsub[k]=5});
+ while(m.min<Math.min(upto,m.end)){const t=m.min+1;
+  [0,1].forEach(k=>(x[k].log||[]).filter(e=>e.m==t&&e.k=='sub').forEach(e=>{const o=m.xs[k].find(p=>p&&p.id==e.out),i=m.bench[k].find(p=>p.id==e.inn);if(o&&i)subIn(m,k,o,i)}));
+  calc(m);[0,1].forEach(k=>{if(!human[k])return;const T=m.T[k],last=(x[k].log||[]).filter(e=>e.k!='sub'&&e.m<=t).pop();
+   if(!(x[k].in<=t)){T.att*=.9;T.mid*=.9;T.def*=.9}if(last?.k=='attack'){T.att*=1.08;T.def*=.92}if(last?.k=='defend'){T.att*=.92;T.def*=1.08}});
+  tick(m)}
+ [...sen(ids[0]),...sen(ids[1])].forEach(p=>{p.inj=0;p.ban=0});mv.forEach(v=>{const p=W.players[v.pid];p.club=p.home});
+ return{g:m.sc.slice(),m,log:m.goals.map(q=>q.m+"' "+q.s.n)}})}
+const FV=()=>firebase.firestore.FieldValue;
+const stamp=t=>FV().arrayUnion(new Date().toISOString().slice(0,10)+' '+t);
+const moves=()=>Object.values(acts).filter(a=>a.pid).sort((a,b)=>a.at-b.at);
+const at=pid=>{const v=moves().filter(v=>v.pid==pid).pop();return v?v.to:CL.findIndex(c=>c.cid==W.players[pid].home)};
+const fee=pid=>seeded('v'+pid,()=>{G=W;return Math.round(val(W.players[pid])*1.2)});
+const budget=c=>moves().reduce((s,v)=>s+(v.from==c?v.fee:0)-(v.to==c?v.fee:0),W.clubs[CL[c].cid].budget);
+const isOpen=()=>[1,2,3,15,16].includes(new Date().getUTCDate());
+const boss=c=>Object.keys(clubs[c]?.sh||{}).find(u=>clubs[c].sh[u]>50)||clubs[c]?.mgr;
+const myClub=()=>CL.findIndex(c=>boss(c.id)==me||clubs[c.id]?.mgr==me);
+let look=0;
+function move(pid,from,to,price){need(isOpen(),'Transfer window is closed');need(at(pid)==from,'He has already moved');need(budget(to)>=price,'That club cannot afford it');
+ let r=0;while(r<38&&kick(r)<Date.now())r++;return ref('u_acts',S+'_t_'+pid+'_'+r).set({season:S,pid,from,to,fee:price,r,at:Date.now()})}
+const note=(to,text,o)=>db.collection('u_msgs').add({from:me,to,text,amt:0,at:Date.now(),...o});
+async function buy(pid){try{const to=myClub(),from=at(pid),p=W.players[pid],price=fee(pid);need(to>=0,'Only a manager or chairman can sign players');need(isOpen(),'Transfer window is closed');need(budget(to)>=price,'Your club cannot afford him');
+ const b=boss(from);if(b&&b!=me){await note(b,'Transfer bid for '+p.n+' from '+CL[to].n+': '+eur(price),{kind:'bid',pid,club:to,fee:price});alert('Bid sent')}else{await move(pid,from,to,price);await ref('u_players',me).set({hist:stamp('Signed '+p.n+' for '+CL[to].n)},{merge:true})}}catch(e){alert(e.message)}}
+async function accept(id){try{const m=msgs.find(m=>m.id==id);
+ if(m.kind=='bid'){const from=at(m.pid);need(boss(from)==me,'You no longer run that club');await move(m.pid,from,m.club,m.fee)}
+ else{need(own(m.club,m.from)>50,'Offer no longer valid');need(!CL.some(c=>clubs[c.id]?.mgr==me),'Resign your current job first');await ref('u_clubs',m.club).set({mgr:me},{merge:true});await ref('u_players',me).set({hist:stamp('Hired as manager of '+CL[m.club].n)},{merge:true})}
+ await note(m.from,'Accepted: '+m.text)}catch(e){alert(e.message)}}
+/* manager points: 3 a win, 1 a draw, only for matches you turned up to */
+const points=u=>Object.entries(acts).reduce((s,[k,a])=>{if(a.by!=u)return s;const[,r,h,c]=k.split('_').map(Number);if(Date.now()<kick(r)+10*MIN)return s;const f=round(r).find(f=>f[0]==h),g=done[mid(r,h)]||(done[mid(r,h)]=sim(r,f[0],f[1],99).g),d=(g[0]-g[1])*(c==h?1:-1);return s+(d>0?3:d?0:1)},0);
+function table(){const t=CL.map(c=>({c,p:0,pt:0,gd:0}));for(let r=0;r<38&&Date.now()>=kick(r)+10*MIN;r++)round(r).forEach(([h,a])=>{const g=done[mid(r,h)]||(done[mid(r,h)]=sim(r,h,a,99).g);[h,a].forEach((c,k)=>{const d=g[k]-g[1-k],x=t[c];x.p++;x.gd+=d;x.pt+=d>0?3:d?0:1})});return t.sort((x,y)=>y.pt-x.pt||y.gd-x.gd)}
+const own=(c,u)=>clubs[c]?.sh?.[u]||0;
+const worth=u=>(players[u]?.cash||0)+CL.reduce((s,c)=>s+c.price*own(c.id,u)/100,0);
+const role=u=>{const o=CL.find(c=>own(c.id,u)>50),m=CL.find(c=>clubs[c.id]?.mgr==u),d=CL.find(c=>own(c.id,u));return o?'Chairman, '+o.n:m?'Manager, '+m.n:d?'Director, '+d.n:players[u]?.job=='scout'?'Scout':'Jobless'};
+const ref=(c,i)=>db.collection(c).doc(String(i));
+const tx=f=>db.runTransaction(f).catch(e=>alert(e.message||e));
+const need=(ok,m)=>{if(!ok)throw Error(m)};
+function trade(c,n){tx(async t=>{const a=ref('u_players',me),b=ref('u_clubs',c),A=(await t.get(a)).data(),B=(await t.get(b)).data()||{},sh=B.sh||{},have=sh[me]||0,cost=CL[c].price*n/100;
+ need(Object.values(sh).reduce((x,y)=>x+y,0)+n<=100,'Not enough shares left');need(have+n>=0,'You don’t own that many');need(A.cash>=cost,'Not enough money');
+ t.update(a,{cash:A.cash-cost,hist:stamp((n>0?'Bought ':'Sold ')+Math.abs(n)+'% of '+CL[c].n)});t.set(b,{sh:{...sh,[me]:have+n}},{merge:true})})}
+function manage(c){tx(async t=>{const b=ref('u_clubs',c),B=(await t.get(b)).data()||{};
+ const log=x=>t.set(ref('u_players',me),{hist:stamp(x+CL[c].n)},{merge:true});if(B.mgr==me){log('Left ');return t.set(b,{mgr:null},{merge:true})}need(!CL.some(x=>clubs[x.id]?.mgr==me),'Resign your current job first');need(!B.mgr,'Job taken');
+ need(!Object.values(B.sh||{}).some(v=>v>50)||B.sh[me]>50,'This club has a chairman. Message them for the job.');log('Became manager of ');t.set(b,{mgr:me},{merge:true})})}
+function hire(c,u){if(u)note(u,'Job offer: manage '+CL[c].n,{kind:'job',club:c}).then(()=>alert('Offer sent'))}
+function work(){tx(async t=>{const a=ref('u_players',me),A=(await t.get(a)).data(),day=new Date().toISOString().slice(0,10);need(A.paid!=day,'Already worked today');
+ const r=role(me),pay=r[0]=='M'?8000:r[0]=='C'||r[0]=='D'?5000:2000;t.update(a,{cash:A.cash+pay,paid:day,job:r=='Jobless'?'scout':A.job||null})})}
+function send(to){const text=$('tx').value.trim().slice(0,300),amt=Math.floor(+$('am').value||0);if(!to||!(text||amt>0))return;
+ tx(async t=>{const a=ref('u_players',me),b=ref('u_players',to),A=(await t.get(a)).data(),B=(await t.get(b)).data();need(amt>=0&&amt<=A.cash,'Not enough money');
+ if(amt){t.update(a,{cash:A.cash-amt});t.update(b,{cash:B.cash+amt})}t.set(db.collection('u_msgs').doc(),{from:me,to,text,amt,at:Date.now()})})}
+function act(r,h,c,k){const i=mid(r,h)+'_'+c,m=Math.min(90,Math.floor((Date.now()-kick(r))/MIN*9)+1),x=acts[i]||{};
+ let extra={};if(k=='sub'){if((x.log||[]).filter(e=>e.k=='sub').length>=5)return alert('All 5 subs used');extra={out:+$('out').value,inn:+$('inn').value}}ref('u_acts',i).set({season:S,log:firebase.firestore.FieldValue.arrayUnion({m:m+1,k,...extra,id:Date.now()})},{merge:true})}
+const nm=u=>esc(players[u]?.name||'Player');
+const opts=l=>l.filter(Boolean).map(p=>`<option value="${p.id}">${p.role} ${esc(p.n)}</option>`).join('');
+const subs=(m,k)=>`Off <select id=out>${opts(m.xs[k])}</select> On <select id=inn>${opts(m.bench[k])}</select><br>`;
+function view(){const now=Date.now();let r=0;while(r<37&&now>kick(r)+10*MIN)r++;const live=now>=kick(r)&&now<kick(r)+10*MIN,min=Math.min(90,Math.floor((now-kick(r))/MIN*9));
+ $('clock').textContent='Season '+S+'. '+(now<T0?'Transfer window open. ':'')+(live?'Matchday '+(r+1)+' is live':'Matchday '+(r+1)+': '+new Date(kick(r)).toLocaleString());
+ $('nav').innerHTML=['Matches','Table','Clubs','Transfers','Players','Me'].map(x=>`<button onclick="luTab('${x}')">${x}</button>`).join('');let h='';
+ const bot=c=>clubs[c]?.mgr?' ('+nm(clubs[c].mgr)+')':' <b class="bot">BOT '+CL[c].r+'</b>';
+ if(tab=='Matches')h=round(r).map(([a,b])=>{const s=live?sim(r,a,b,min):null,mine=[a,b].find(c=>clubs[c]?.mgr==me);
+   return`<div class=c>${CL[a].n}${bot(a)} <strong>${s?s.g.join(' - '):'v'}</strong> ${CL[b].n}${bot(b)}${s?`<br><small>${min}' ${s.log.slice(-3).join('. ')}</small>`:''}${live&&mine!=null?'<br>'+subs(s.m,mine==a?0:1)+['sub','attack','balanced','defend'].map(k=>`<button onclick="act(${r},${a},${mine},'${k}')">${k=='sub'?'Make a sub':k}</button>`).join(''):''}</div>`}).join('');
+ if(tab=='Table')h='<div class=c>'+table().map((x,i)=>`${i+1}. ${x.c.n}: ${x.pt} pts, ${x.p} played, GD ${x.gd}`).join('<br>')+'</div>';
+ if(tab=='Clubs')h=CL.map(c=>{const sold=Object.values(clubs[c.id]?.sh||{}).reduce((x,y)=>x+y,0);return`<div class=c>${c.n}${bot(c.id)}<br>Value ${eur(c.price)}. You own ${own(c.id,me)}%, ${100-sold}% for sale.<br>${[1,10,-1,-10].map(n=>`<button onclick="trade(${c.id},${n})">${n>0?'Buy':'Sell'} ${Math.abs(n)}%</button>`).join('')}<button onclick="manage(${c.id})">${clubs[c.id]?.mgr==me?'Resign':'Manage'}</button>${own(c.id,me)>50?`<select onchange="hire(${c.id},this.value)"><option value="">Hire manager…</option>${Object.keys(players).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select>`:''}</div>`}).join('');
+ if(tab=='Transfers'){const mc=myClub();h=`<div class=c>${isOpen()?'Window open':'Window closed. It opens on days 1-3 and 15-16 of each month'}.${mc>=0?' Your budget: '+eur(budget(mc)):' Get a manager or chairman job to sign players.'}<br><select onchange="luClub(this.value)">${CL.map(c=>`<option value="${c.id}" ${c.id==look?'selected':''}>${c.n}</option>`).join('')}</select></div>`+Object.values(W.players).filter(p=>at(p.id)==look).map(p=>`<div class=c>${p.role} ${esc(p.n)}, rating ${Math.round(p.r)}, ${eur(fee(p.id))}${mc>=0&&mc!=look&&isOpen()?` <button onclick="buy(${p.id})">Sign</button>`:''}</div>`).join('')}
+ if(tab=='Players')h=Object.keys(players).sort((a,b)=>worth(b)-worth(a)).map((u,i)=>`<div class=c>${i+1}. ${nm(u)}, ${esc(role(u))}. Networth ${eur(worth(u))}, ${points(u)} pts${u!=me?` <button onclick="luChat('${esc(u)}')">Message</button>`:''}</div>`).join('');
+ if(tab=='Me')h=`<div class=c><strong>${nm(me)}</strong><br>${esc(role(me))}<br>Cash ${eur(players[me]?.cash||0)}. Networth ${eur(worth(me))}<br><button onclick="work()">Do today’s work</button><button onclick="luOut()">Log out</button><br>${points(me)} manager points this season<h4>History</h4>${(players[me]?.hist||[]).slice(-15).reverse().map(esc).join('<br>')||'Nothing yet. Take a job or buy shares.'}</div>
+  <div class=c><select id=to>${Object.keys(players).filter(u=>u!=me).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select><input id=tx placeholder="Message or offer"><input id=am type=number min=0 placeholder="Money (optional)"><button onclick="send($('to').value)">Send</button></div>`+msgs.sort((a,b)=>b.at-a.at).slice(0,30).map(m=>`<div class=c>${m.from==me?'To '+nm(m.to):'From '+nm(m.from)}: ${esc(m.text)} ${m.amt?eur(m.amt):''}${m.kind&&m.to==me?` <button onclick="accept('${m.id}')">Accept</button>`:''}</div>`).join('');
+ if(document.activeElement?.closest?.('#lumain')&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
+ const keep=['to','tx','am','out','inn'].map(i=>$(i)?.value);$('lumain').innerHTML=h;['to','tx','am','out','inn'].forEach((i,k)=>{if($(i)&&keep[k])$(i).value=keep[k]})}
+let started=false;
+const checkName=n=>{if(!/^[^\/"\\]{3,20}$/.test(n))throw Error('Name must be 3-20 characters, without / \\ or quotes')};
+function claim(u,name){const b=db.batch();b.set(db.doc('names/'+name.toLowerCase()),{uid:u.uid});b.set(db.doc('users/'+u.uid),{name,email:u.email,status:'safe',paid:0});return b.commit()}
+function open_(){$('lu').style.display='block';if(started)return;started=true;buildWorld();
+auth.onAuthStateChanged(async u=>{if(!u){$('clock').textContent='';$('nav').innerHTML='';$('lumain').innerHTML=`<div class=c><h3>Log in to play</h3>Use the same account as the main site.<br><input id=le type=email placeholder=Email autocomplete=email><br><input id=lp type=password placeholder=Password><br><input id=ln placeholder="Name (new accounts only)" maxlength=24><br><button onclick="luAuth()">Log in</button><button onclick="luAuth(1)">Create account</button><button onclick="luAuth(2)">Continue with Google</button><p id=lerr></p></div>`;return}me=u.uid;
+ let site;try{site=(await db.doc('users/'+me).get()).data()}catch(e){$('lumain').textContent='Could not load your account: '+e.message;return}
+ if(!site){$('lumain').innerHTML='<div class=c>Choose your player name (3-20 characters)<br><input id=nn maxlength=20><button onclick="luName()">Save name</button><p id=lerr></p></div>';return}
+ const a=ref('u_players',me);await db.runTransaction(async t=>{const d=(await t.get(a)).data();if(d?.cash==null)t.set(a,{name:site.name,cash:250000},{merge:true});else if(d.name!=site.name)t.update(a,{name:site.name})});
+ const watch=(q,f)=>q.onSnapshot(s=>{f(s);view()},e=>$('lumain').textContent='Database blocked: '+e.message);const map=s=>Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
+ watch(db.collection('u_players'),s=>players=map(s));watch(db.collection('u_clubs'),s=>clubs=map(s));watch(db.collection('u_acts').where('season','==',S),s=>{acts=map(s);for(const k in done)delete done[k]});
+ const inbox={};['to','from'].forEach(k=>watch(db.collection('u_msgs').where(k,'==',me),s=>{Object.assign(inbox,map(s));msgs=Object.entries(inbox).map(([id,d])=>({id,...d}))}));
+ setInterval(()=>{const now=Date.now();for(let r=0;r<38;r++)if(now>=kick(r)&&now<kick(r)+10*MIN)round(r).forEach(([h,b])=>[h,b].forEach(c=>{const i=mid(r,h)+'_'+c;if(clubs[c]?.mgr==me&&acts[i]?.in==null)ref('u_acts',i).set({season:S,by:me,in:Math.floor((now-kick(r))/MIN*9)+1},{merge:true})}));view()},3000)});}
+try{open_()}catch(x){$('lumain').textContent='Could not start the live universe: '+x.message}
+Object.assign(window,{buy,accept,luClub:v=>{look=+v;document.activeElement.blur();view()},luChat:u=>{tab='Me';view();$('to').value=u},trade,manage,hire,work,send,act,luTab:x=>{tab=x;view()},luAuth:async k=>{try{const e=$('le').value.trim(),w=$('lp').value,n=$('ln').value.trim();
+ if(k==2)await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());else if(k){checkName(n);if((await db.doc('names/'+n.toLowerCase()).get()).exists)throw Error('That name is taken');const c=await auth.createUserWithEmailAndPassword(e,w);await claim(c.user,n).catch(async x=>{await c.user.delete();throw x});location.reload()}else await auth.signInWithEmailAndPassword(e,w)}catch(x){const l=$('lerr');if(l)l.textContent=x.message}},luName:async()=>{try{const n=$('nn').value.trim().replace(/\s+/g,' ');checkName(n);await claim(auth.currentUser,n);location.reload()}catch(e){$('lerr').textContent='Could not save: '+e.message}},luOut:()=>auth.signOut().then(()=>location.reload())});
+})();
+</script>
 </body></html>
