@@ -957,7 +957,11 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
   }
 </script>
 
-<style>.pav{position:relative;overflow:hidden;flex:0 0 auto}.pav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:50%}
+<style>.sec{margin:14px 0 6px}.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}.card{display:flex;flex-direction:column;text-align:left;gap:4px;padding:14px;background:var(--pn);border:1px solid var(--ln);border-radius:8px;cursor:pointer}
+.lead,.story,.row,.chead{display:flex;gap:12px;align-items:center}.lead{background:var(--pn2);border-left:4px solid var(--ac);padding:16px;margin-bottom:8px}.story{padding:12px 2px;border-bottom:1px solid var(--ln)}.row>div{flex:1}.clip{min-width:0;overflow:hidden;white-space:nowrap}
+.bub{width:fit-content;max-width:82%;padding:9px 12px;margin:8px 0;border-radius:14px 14px 14px 3px;background:var(--pn2);overflow-wrap:anywhere}.bub.me{margin-left:auto;background:#5b34b8;border-radius:14px 14px 3px 14px}.bub small{display:block;opacity:.6;margin-top:3px}
+.compose{display:flex;gap:6px;position:sticky;bottom:0;background:var(--bg);padding:8px 0}.compose input,#cw,#ask{background:var(--pn2);border:1px solid var(--ln);border-radius:6px;padding:10px;min-width:0;flex:1}#cw,#ask{width:100%;margin:8px 0}#am{flex:0 0 72px}.talk{padding:12px;margin-bottom:10px}
+.pav{position:relative;overflow:hidden;flex:0 0 auto}.pav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:50%}
 .tl{position:relative;height:8px;border-radius:4px;background:var(--ln);margin:6px 0}.tl i{position:absolute;top:0;bottom:0;background:var(--green)}.tl u{position:absolute;top:-3px;width:3px;height:14px;background:#fff}
 .fxr{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--ln)}.fxr>div{display:flex;align-items:center;gap:6px;min-width:0}.fxr>div:last-child{flex-direction:row-reverse;text-align:right}.fxr>b{text-align:center;font:800 15px var(--cond)}
 .uc{background:var(--pn2);border:1px solid var(--ln);border-radius:6px;padding:10px;margin-bottom:8px;overflow-x:auto}#menu .mlist input{display:block;width:100%;box-sizing:border-box;margin:4px 0;padding:8px}.pcard{background:#fff;color:#17102a;border-radius:16px;overflow:hidden;margin-bottom:10px;text-align:center;box-shadow:0 10px 28px rgba(76,29,149,.25)}.cover{height:90px;background:linear-gradient(135deg,#4c1d95,#8b5cf6 48%,#06b6d4)}.who{padding:0 12px 14px}.who .pav{width:76px;height:76px;font-size:32px;margin-top:-38px;border:4px solid #fff}.stats{display:flex;gap:6px;margin:10px 0}.stats div{flex:1;background:#f1e8ff;border-radius:10px;padding:8px 2px;font-size:11px}.stats b{display:block;font-size:15px;color:#5b21b6}.pcard .btn:not(.p){color:#17102a;background:#f1e8ff}.pav{display:inline-flex;width:40px;height:40px;flex:none;border-radius:50%;align-items:center;justify-content:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#06b6d4)}.prow{display:flex;gap:10px;align-items:center;cursor:pointer}.uc input,.uc select{max-width:100%;margin:3px 0;padding:7px}</style>
@@ -971,7 +975,7 @@ const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#
 const seeded=(s,f)=>{const old=Math.random,g=G;Math.random=rng(s);try{return f()}finally{Math.random=old;G=g}};
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const rng=s=>{let a=hash(s);return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}};
-const D=864e5,MIN=6e4,now0=new Date(),MO=now0.getUTCMonth()-(now0.getUTCDate()<5?1:0),SS=Date.UTC(now0.getUTCFullYear(),MO,5),SE=Date.UTC(now0.getUTCFullYear(),MO+1,5),S=new Date(SS).getUTCFullYear()+'-'+(new Date(SS).getUTCMonth()+1),T0=SS+3*D,STEP=(SE-T0)/38;
+const D=864e5,MIN=6e4,now0=new Date(),MO=now0.getUTCMonth()-(now0.getUTCDate()<5?1:0),SS=Date.UTC(now0.getUTCFullYear(),MO,5),SE=Date.UTC(now0.getUTCFullYear(),MO+1,5),S=new Date(SS).getUTCFullYear()+'-'+(new Date(SS).getUTCMonth()+1),T0=SS+3*D,STEP=(SE-2*D-T0)/38;
 const WIN=[[SS,T0],[SS+14*D,SS+16*D]];
 const day=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
 const kick=r=>T0+r*STEP;
@@ -986,7 +990,7 @@ function buildWorld(){seeded('world'+S,()=>{const all=genClubs(),ct=WORLD[0].k;G
  const top=all.filter(c=>c.lg==ct+'1').slice(0,20);
  top.forEach(({id})=>fill(id));nm0={...G.nm};
  Object.values(G.players).forEach(p=>p.home=p.club);
-W=G;CL=top.map((c,i)=>({id:i,cid:c.id,n:c.name,r:Math.round(c.rep*10),price:Math.round(c.budget*8)}))})}
+W=G;CL=top.map((c,i)=>({id:i,cid:c.id,n:c.name,r:Math.round(c.rep*10),price:Math.round(4e8*Math.pow(1.8,c.rep-6)/1e6)*1e6}))})}
 let me,P={},players={},clubs={},acts={},msgs=[],tab='match';
 const mid=(r,h)=>S+'_'+r+'_'+h;
 /* the game's own engine, seeded so every phone sees the same match */
@@ -1004,7 +1008,7 @@ const stamp=t=>FV().arrayUnion(new Date().toISOString().slice(0,10)+' '+t);
 const moves=()=>Object.values(acts).filter(a=>a.pid).sort((a,b)=>a.at-b.at);
 const at=pid=>{const v=moves().filter(v=>v.pid==pid).pop();return v?v.to:CL.findIndex(c=>c.cid==W.players[pid].home)};
 const fee=pid=>seeded('v'+pid,()=>{G=W;return Math.round(val(W.players[pid])*1.2)});
-const budget=c=>moves().reduce((s,v)=>s+(v.from==c?v.fee:0)-(v.to==c?v.fee:0),W.clubs[CL[c].cid].budget);
+const budget=c=>moves().reduce((s,v)=>s+(v.from==c?v.fee:0)-(v.to==c?v.fee:0),W.clubs[CL[c].cid].budget+(clubs[c]?.bank||0));
 const isOpen=()=>WIN.some(([a,b])=>Date.now()>=a&&Date.now()<b);
 const winText=()=>{const now=Date.now(),w=WIN.find(w=>now<w[1])||[SE,SE+3*D];return now>=w[0]?'Transfer window open until '+day(w[1]-1):'Window closed. Opens '+day(w[0])}
 const boss=c=>Object.keys(clubs[c]?.sh||{}).find(u=>clubs[c].sh[u]>50)||clubs[c]?.mgr;
@@ -1023,18 +1027,21 @@ async function accept(id){try{const m=msgs.find(m=>m.id==id);
 const points=u=>Object.entries(acts).reduce((s,[k,a])=>{if(a.by!=u)return s;const[,r,h,c]=k.split('_').map(Number);if(Date.now()<kick(r)+10*MIN)return s;const f=round(r).find(f=>f[0]==h),g=done[mid(r,h)]||(done[mid(r,h)]=sim(r,f[0],f[1],99).g),d=(g[0]-g[1])*(c==h?1:-1);return s+(d>0?3:d?0:1)},0);
 const FX={},res={};
 const fx=lg=>FX[lg]||(FX[lg]=lg=='eng1'?[...Array(38).keys()].map(r=>round(r).map(([h,a])=>[CL[h].cid,CL[a].cid])):seeded('fx'+S+lg,()=>rr(shuffle(Object.values(W.clubs).filter(c=>c.lg==lg).map(c=>c.id)))));
-const when=(lg,r)=>T0+r*(SE-T0)/fx(lg).length;
+const when=(lg,r)=>T0+r*(SE-2*D-T0)/fx(lg).length;
 function score(lg,r,h,a){if(Date.now()<when(lg,r)+10*MIN)return null;
  if(lg=='eng1'){const i=CL.findIndex(c=>c.cid==h),j=CL.findIndex(c=>c.cid==a);return(done[mid(r,i)]||(done[mid(r,i)]=sim(r,i,j,99).g))}
  const k=S+lg+r+h;return res[k]||(res[k]=seeded(k,()=>{const d=(W.clubs[h].rep-W.clubs[a].rep)*.17;return[goalsFor(1.45*Math.exp(d)),goalsFor(1.12*Math.exp(-d))]}))}
 function standings(lg){const t={};Object.values(W.clubs).filter(c=>c.lg==lg).forEach(c=>t[c.id]={c,p:0,w:0,d:0,l:0,gd:0,pt:0});
  fx(lg).forEach((ms,r)=>ms.forEach(([h,a])=>{const g=score(lg,r,h,a);if(g)[h,a].forEach((id,k)=>{const x=t[id],v=g[k]-g[1-k];x.p++;x.gd+=v;x[v>0?'w':v?'l':'d']++;x.pt+=v>0?3:v?0:1})}));
  return Object.values(t).sort((a,b)=>b.pt-a.pt||b.gd-a.gd||a.c.name.localeCompare(b.c.name))}
-let lg='eng1',lsub='table',md=null;
-function leagues(){const rounds=fx(lg),mine=W.clubs[CL[myClub()]?.cid]?.id;
+let lg='',lsub='table',md=null;
+const PART=1e8,merit=i=>(20-i)*3e6+(i?0:25e6);
+function leagues(){if(!lg)return'<h2>Choose a league</h2>'+WORLD.map(w=>`<h3 class="sec">${w.n}</h3><div class="cards">${ladder(w.k).map(k=>`<button class="card" onclick="luSet('lg','${k}')"><b>${LG[k]}</b><span class="mut">${Object.values(W.clubs).filter(c=>c.lg==k).length} clubs</span></button>`).join('')}</div>`).join('');
+ const rounds=fx(lg),mine=W.clubs[CL[myClub()]?.cid]?.id;
  let next=rounds.findIndex((_,r)=>Date.now()<when(lg,r)+10*MIN);if(next<0)next=rounds.length-1;
  const r=md==null?next:Math.min(md,rounds.length-1);
- let h=`<select onchange="luSet('lg',this.value)" style="margin-bottom:8px">${WORLD.map(w=>`<optgroup label="${w.n}">${ladder(w.k).map(k=>`<option value="${k}" ${k==lg?'selected':''}>${LG[k]}</option>`).join('')}</optgroup>`).join('')}</select>${tabs([['table','Table'],['fix','Fixtures']],lsub,'luSub')}`;
+ let h=`<button class="btn s" onclick="luSet('lg','')">All leagues</button><h2 style="margin-top:8px">${LG[lg]}</h2>${tabs([['table','Table'],['fix','Fixtures'],...(lg=='eng1'?[['money','Prize money']]:[])],lsub,'luSub')}`;
+ if(lsub=='money'&&lg=='eng1')return h+`<p class="mut">Every club gets ${eur(PART)} for taking part, plus prize money by final position. Paid into the transfer budget after the last matchday.</p><div class="tw"><table><tbody>${standings(lg).map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.c.name)}</td><td class="num">${eur(PART+merit(i))}</td></tr>`).join('')}</tbody></table></div>`;
  if(lsub=='table')return h+`<div class="tw"><table><thead><tr><th>#</th><th>Club</th>${['P','W','D','L','GD','Pts'].map(x=>`<th class="num">${x}</th>`).join('')}</tr></thead><tbody>${standings(lg).map((x,i)=>`<tr class="${x.c.id==mine?'me':''}"><td>${i+1}</td><td>${crest(x.c,16)} ${esc(x.c.name)}</td>${['p','w','d','l','gd','pt'].map(k=>`<td class="num">${k=='pt'?'<b>'+x.pt+'</b>':x[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
  const side=id=>`${crest(W.clubs[id],18)}<span>${esc(W.clubs[id].name)}</span>`;
  return h+`<select onchange="luSet('md',this.value)" style="margin-bottom:8px">${rounds.map((_,i)=>`<option value="${i}" ${i==r?'selected':''}>Matchday ${i+1}, ${day(when(lg,i))}</option>`).join('')}</select><div class="pn">${rounds[r].map(([a,b])=>{const g=score(lg,r,a,b);return`<div class="fxr"><div>${side(a)}</div><b>${g?g.join(' - '):'v'}</b><div>${side(b)}</div></div>`}).join('')}</div>`}
@@ -1052,7 +1059,7 @@ function manage(c){tx(async t=>{const b=ref('u_clubs',c),B=(await t.get(b)).data
  need(!Object.values(B.sh||{}).some(v=>v>50)||B.sh[me]>50,'This club has a chairman. Message them for the job.');log('Became manager of ');t.set(b,{mgr:me},{merge:true})})}
 function hire(c,u){if(u)note(u,'Job offer: manage '+CL[c].n,{kind:'job',club:c}).then(()=>alert('Offer sent'))}
 function work(){tx(async t=>{const a=ref('u_players',me),A=(await t.get(a)).data(),day=new Date().toISOString().slice(0,10);need(A.paid!=day,'Already worked today');
- const r=role(me),pay=r[0]=='M'?8000:r[0]=='C'||r[0]=='D'?5000:2000;t.update(a,{cash:A.cash+pay,paid:day,job:r=='Jobless'?'scout':A.job||null})})}
+ const r=role(me),mc=CL.find(c=>clubs[c.id]?.mgr==me),pay=mc?clubs[mc.id].wage||8000:r[0]=='C'||r[0]=='D'?5000:2000;t.update(a,{cash:A.cash+pay,paid:day,job:r=='Jobless'?'scout':A.job||null})})}
 function send(to){const text=$('tx').value.trim().slice(0,300),amt=Math.floor(+$('am').value||0);if(!to||!(text||amt>0))return;
  tx(async t=>{const a=ref('u_players',me),b=ref('u_players',to),A=(await t.get(a)).data(),B=(await t.get(b)).data();need(amt>=0&&amt<=A.cash,'Not enough money');need(!amt||B,'They have not joined the game yet, so you can only message them');
  if(amt){t.update(a,{cash:A.cash-amt});t.update(b,{cash:B.cash+amt})}t.set(db.collection('u_msgs').doc(),{from:me,to,text,amt,at:Date.now()})})}
@@ -1074,21 +1081,55 @@ function view(){if($('app').style.display!='grid'||!$('lumain'))return;const now
  if(tab=='match')h=round(r).map(([a,b])=>{const s=live?sim(r,a,b,min):null,mine=[a,b].find(c=>clubs[c]?.mgr==me);
    return`<div class=uc>${badge(a)} ${CL[a].n}${bot(a)} <strong>${s?s.g.join(' - '):'v'}</strong> ${badge(b)} ${CL[b].n}${bot(b)}${s?`<br><small>${min}' ${s.log.slice(-3).join('. ')}</small>`:''}${live&&mine!=null?'<br>'+subs(s.m,mine==a?0:1)+['sub','attack','balanced','defend'].map(k=>`<button class="btn s" onclick="act(${r},${a},${mine},'${k}')">${k=='sub'?'Make a sub':k}</button>`).join(''):''}</div>`}).join('');
  if(tab=='comps')h=leagues();
- if(tab=='finance')h=CL.map(c=>{const sold=Object.values(clubs[c.id]?.sh||{}).reduce((x,y)=>x+y,0);return`<div class=uc>${badge(c.id)} <b>${c.n}</b>${bot(c.id)}<br>Value ${eur(c.price)}. You own ${own(c.id,me)}%, ${100-sold}% for sale.<br>${[1,10,-1,-10].map(n=>`<button class="btn s" onclick="trade(${c.id},${n})">${n>0?'Buy':'Sell'} ${Math.abs(n)}%</button>`).join('')}<button class="btn s" onclick="manage(${c.id})">${clubs[c.id]?.mgr==me?'Resign':'Manage'}</button>${own(c.id,me)>50?`<select onchange="hire(${c.id},this.value)"><option value="">Hire manager…</option>${Object.keys(players).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select>`:''}</div>`}).join('');
- if(tab=='home'){const news=Object.keys(players).flatMap(u=>(players[u].hist||[]).map(t=>({d:t.slice(0,10),t:`<b>${nm(u)}</b>: ${esc(t.slice(11))}`}))).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,30);
-  let last=r;while(last>=0&&now<kick(last)+10*MIN)last--;
-  h='<h3>Activity</h3>'+(news.map(n=>`<div class=uc>${n.t}<br><small class=mut>${n.d}</small></div>`).join('')||'<div class=uc>No moves yet. Signings, jobs and share deals show here.</div>');
-  if(last>=0)h+=`<h3>Matchday ${last+1} results</h3>`+round(last).map(([a,b])=>{const g=done[mid(last,a)]||(done[mid(last,a)]=sim(last,a,b,99).g);return`<div class=uc>${badge(a)} ${CL[a].n} <b>${g[0]} - ${g[1]}</b> ${CL[b].n} ${badge(b)}</div>`}).join('')}
+ if(tab=='finance')h=clubsPage();
+ if(tab=='home')h=newsPage(r);
  if(tab=='market'){const mc=myClub(),all=Object.values(W.clubs);slg=slg||all[0].lg;const list=all.filter(c=>c.lg==slg);if(!list.some(c=>c.id==sclub))sclub=list[0].id;scout(sclub);const ci=CL.findIndex(c=>c.cid==sclub);
   h=`<div class=uc>${winText()}. ${mc>=0?'Budget: '+eur(budget(mc)):'Scouting is open to everyone.'}<br><select onchange="luLg(this.value)">${[...new Set(all.map(c=>c.lg))].map(l=>`<option value="${l}" ${l==slg?'selected':''}>${esc(lname(l))}</option>`).join('')}</select> <select onchange="luClub(this.value)">${list.map(c=>`<option value="${c.id}" ${c.id==sclub?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`+
   Object.values(W.players).filter(p=>ci>=0?at(p.id)==ci:p.club==sclub&&at(p.id)==-1).map(p=>`<div class=uc>${p.role} <b>${esc(p.n)}</b>, rating ${Math.round(p.r)}, ${eur(fee(p.id))}${mc>=0&&mc!=ci&&isOpen()?` <button class="btn s" onclick="buy(${p.id})">Sign</button>`:''}</div>`).join('')}
  if(tab=='inbox')h=people().sort((a,b)=>worth(b)-worth(a)).map((u,i)=>`<div class="uc prow" onclick="luSee('${esc(u)}')">${av(u)}<div><b>${i+1}. ${nm(u)}</b><br><small class=mut>${players[u]?esc(role(u))+' · '+eur(worth(u)):'Not in the game yet'}</small></div></div>`).join('')||'<div class=uc>No accounts loaded.</div>';
  if(tab=='manager'){const u=viewId||me,mine=u==me;
-  h=`<div class=pcard><div class=cover></div><div class=who>${av(u)}<h2>${nm(u)}</h2><p>${players[u]?esc(role(u)):'Not in the game yet'}</p><div class=stats><div><b>${eur(worth(u))}</b>Networth</div><div><b>${points(u)}</b>Points</div><div><b>${CL.reduce((n,c)=>n+own(c.id,u),0)}%</b>Shares</div></div>${mine?`<button class="btn p" onclick="work()">Do today’s work</button> <button class="btn" onclick="luOut()">Log out</button>`:`<button class="btn p" onclick="luChat('${esc(u)}')">Message or send money</button>`}</div></div>
+  h=`${mine?`<button class="btn p wide" onclick="show('finance')">Find a manager job</button>`:''}<div class=pcard><div class=cover></div><div class=who>${av(u)}<h2>${nm(u)}</h2><p>${players[u]?esc(role(u)):'Not in the game yet'}</p><div class=stats><div><b>${eur(worth(u))}</b>Networth</div><div><b>${points(u)}</b>Points</div><div><b>${CL.reduce((n,c)=>n+own(c.id,u),0)}%</b>Shares</div></div>${mine?`<button class="btn p" onclick="work()">Do today’s work</button> <button class="btn" onclick="luOut()">Log out</button>`:`<button class="btn p" onclick="luChat('${esc(u)}')">Message or send money</button>`}</div></div>
   ${mine?`<div class=uc><b>Profile picture</b><div class="thumbs">${MGRS.map(x=>`<button class="${players[u]?.look==x.k?'on':''}" onclick="luLook('${x.k}')"><img src="${x.av}" alt="${x.n}" onerror="this.onerror=null;this.src='${x.src}'"></button>`).join('')}</div></div>`:''}<div class=uc><b>History</b><br>${(players[u]?.hist||[]).slice(-15).reverse().map(esc).join('<br>')||'Nothing yet.'}</div>`;
-  if(mine)h+=`<div class=uc><select id=to>${people().filter(x=>x!=me).map(x=>`<option value="${esc(x)}">${nm(x)}</option>`).join('')}</select><input id=tx placeholder="Message or offer"><input id=am type=number min=0 placeholder="Money (optional)"><button class="btn p" onclick="send($('to').value)">Send</button></div>`+msgs.sort((a,b)=>b.at-a.at).slice(0,30).map(m=>`<div class=uc>${m.from==me?'To '+nm(m.to):'From '+nm(m.from)}: ${esc(m.text)} ${m.amt?eur(m.amt):''}${m.kind&&m.to==me?` <button class="btn s" onclick="accept('${m.id}')">Accept</button>`:''}</div>`).join('')}
+}
+ if(tab=='chat')h=chatPage();
  if(document.activeElement?.closest?.('#lumain')&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
- const keep=['to','tx','am','out','inn'].map(i=>$(i)?.value);$('lumain').innerHTML=h;['to','tx','am','out','inn'].forEach((i,k)=>{if($(i)&&keep[k])$(i).value=keep[k]})}
+ const keep=['tx','am','out','inn','ask','cw'].map(i=>$(i)?.value);$('lumain').innerHTML=h;['tx','am','out','inn','ask','cw'].forEach((i,k)=>{if($(i)&&keep[k])$(i).value=keep[k]})}
+let peer=null,neg=null,nsub='news';const shut={};
+const bossOf=c=>Object.keys(clubs[c]?.sh||{}).find(u=>clubs[c].sh[u]>50);
+const maxPay=c=>Math.round(CL[c].price/1e5/100)*100;
+const post=(to,o)=>note(to,o.text,o).catch(e=>toast(e.message));
+function newsPage(r){const items=Object.keys(players).flatMap(u=>(players[u].hist||[]).map(t=>({d:t.slice(0,10),u,t:t.slice(11)}))).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,30);
+ let last=r;while(last>=0&&Date.now()<kick(last)+10*MIN)last--;
+ const top=standings('eng1')[0];
+ let h=`<h2>News</h2>${tabs([['news','Headlines'],['res','Results']],nsub,'luNews')}`;
+ if(nsub=='res')return h+(last<0?'<p class=mut>No matches played yet.</p>':`<h3 class="sec">Matchday ${last+1}</h3><div class=pn>${fx('eng1')[last].map(([a,b])=>`<div class=fxr><div>${esc(W.clubs[a].name)}</div><b>${score('eng1',last,a,b).join(' - ')}</b><div>${esc(W.clubs[b].name)}</div></div>`).join('')}</div>`);
+ return h+`<article class="lead">${crest(top.c,48)}<div><h2>${top.p?esc(top.c.name)+' lead the '+LG.eng1:'A new season is here'}</h2><p>${top.p?top.pt+' points from '+top.p+' matches.':'Clubs are preparing for matchday 1.'}</p></div></article>`+items.map(n=>`<article class="story">${av(n.u)}<div><b>${nm(n.u)}</b> ${esc(n.t)}<div class=mut>${n.d}</div></div></article>`).join('')}
+function clubsPage(){const mine=CL.find(c=>clubs[c.id]?.mgr==me);
+ let h='<h2>Clubs and jobs</h2>';
+ if(neg){const c=CL[neg.c];h+=`<div class="pn talk"><h3>Contract talks: ${c.n}</h3><p>The board offers <b>${eur(neg.offer)}</b> a day. ${neg.left} counter offers left.</p><input id=ask type=number placeholder="Your salary demand per day"><div class=acts><button class="btn p" onclick="luAsk()">Propose</button><button class="btn" onclick="luSignAI(${neg.offer})">Accept offer</button><button class="btn" onclick="luStop()">Walk away</button></div></div>`}
+ return h+CL.map(c=>{const d=clubs[c.id]||{},sh=d.sh||{},free=100-Object.values(sh).reduce((x,y)=>x+y,0);return`<div class=uc><div class=row>${badge(c.id)}<div><b>${c.n}</b><div class=mut>${d.mgr?'Manager: '+nm(d.mgr):'Manager job vacant'}</div></div><b>${eur(c.price)}</b></div><div class=mut>You own ${+own(c.id,me).toFixed(3)}%, ${+free.toFixed(3)}% for sale</div><div class=acts>${d.mgr==me?`<button class="btn s" onclick="manage(${c.id})">Resign</button>`:!d.mgr&&!mine?`<button class="btn s p" onclick="luApply(${c.id})">Apply for job</button>`:''}${[.001,.01,-.001,-.01].map(n=>`<button class="btn s" onclick="trade(${c.id},${n})">${n>0?'Buy':'Sell'} ${Math.abs(n)}%</button>`).join('')}${own(c.id,me)>50?`<select onchange="hire(${c.id},this.value)"><option value="">Offer the job to…</option>${people().filter(u=>u!=me&&players[u]).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select>`:''}</div></div>`}).join('')}
+function apply(c){const b=bossOf(c);if(CL.some(x=>clubs[x.id]?.mgr==me))return toast('Resign your current job first');
+ if(b&&b!=me){post(b,{kind:'apply',club:c,fee:maxPay(c),text:'I am applying to manage '+CL[c].n+'. I am asking '+eur(maxPay(c))+' a day.'});peer=b;return show('chat')}
+ if(shut[c]==new Date().getUTCDate())return toast('The board will talk again tomorrow');
+ neg={c,left:3,offer:Math.round(maxPay(c)*.65)};view();$('main').scrollTop=0}
+function ask(){const v=Math.floor(+$('ask').value);if(!(v>0))return toast('Enter a salary');document.activeElement.blur();$('ask').value='';
+ if(v<=maxPay(neg.c))return signAI(v);
+ if(--neg.left<1){shut[neg.c]=new Date().getUTCDate();neg=null;toast('The board ended the talks')}else{neg.offer=Math.round((neg.offer+maxPay(neg.c))/2);toast('Too high. The board improved its offer.')}view()}
+function sign(c,wage,from){return db.runTransaction(async t=>{const b=ref('u_clubs',c),B=(await t.get(b)).data()||{};need(!CL.some(x=>clubs[x.id]?.mgr==me),'Resign your current job first');need(from?B.sh?.[from]>50:!B.mgr,'This offer is no longer valid');
+ t.set(b,{mgr:me,wage},{merge:true});t.set(ref('u_players',me),{hist:stamp('Signed as manager of '+CL[c].n)},{merge:true})})}
+const signAI=w=>sign(neg.c,w).then(()=>{neg=null;toast('Contract signed');view()}).catch(e=>toast(e.message));
+function reply(id,k){const m=msgs.find(x=>x.id==id),o={re:id,club:m.club};
+ if(k=='no')return post(m.from,{...o,kind:'text',text:'No deal.'});
+ if(k=='sign')return sign(m.club,m.fee,m.from).then(()=>post(m.from,{...o,kind:'text',text:'Signed. See you at the club.'})).catch(e=>toast(e.message));
+ const v=k=='agree'?m.fee:Math.floor(+$('cw').value);if(!(v>0))return toast('Enter your counter salary first');
+ post(m.from,{...o,kind:m.kind=='apply'?'offer':'apply',fee:v,text:'Salary for '+CL[m.club].n+': '+eur(v)+' a day.'})}
+function chatPage(){const all=[...msgs].sort((a,b)=>a.at-b.at),other=m=>m.from==me?m.to:m.from;
+ if(!peer){const ids=[...new Set([...all.map(other).reverse(),...people()])].filter(u=>u!=me);return'<h2>Messages</h2>'+(ids.map(u=>{const l=all.filter(m=>other(m)==u).pop();return`<div class="story" onclick="luPeer('${esc(u)}')">${av(u)}<div class=clip><b>${nm(u)}</b><div class=mut>${l?esc(l.text||eur(l.amt)):'Start a chat'}</div></div></div>`}).join('')||'<p class=mut>No other players yet.</p>')}
+ const th=all.filter(m=>other(m)==peer),open=m=>m.to==me&&!msgs.some(x=>x.re==m.id),btn=(m,k,t)=>`<button class="btn s" onclick="luReply('${m.id}','${k}')">${t}</button>`;
+ const talking=th.some(m=>open(m)&&['apply','offer'].includes(m.kind));
+ return`<div class=chead><button class="btn s" onclick="luPeer()">Back</button>${av(peer)}<b>${nm(peer)}</b></div>${th.map(m=>`<div class="bub ${m.from==me?'me':''}">${esc(m.text)}${m.amt?'<div><b>Sent '+eur(m.amt)+'</b></div>':''}${open(m)?`<div class=acts>${m.kind=='apply'?btn(m,'agree','Agree')+btn(m,'counter','Counter')+btn(m,'no','Reject'):m.kind=='offer'?btn(m,'sign','Sign')+btn(m,'counter','Counter')+btn(m,'no','Reject'):m.kind=='bid'||m.kind=='job'?`<button class="btn s" onclick="accept('${m.id}')">Accept</button>`:''}</div>`:''}<small>${new Date(m.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')}${talking?'<input id=cw type=number placeholder="Counter salary per day">':''}<div class=compose><input id=tx placeholder="Write a message"><input id=am type=number min=0 placeholder="€"><button class="btn p" onclick="luSend()">Send</button></div>`}
+function payout(){if(Date.now()<kick(37)+10*MIN)return;standings('eng1').forEach((x,i)=>{const c=CL.findIndex(k=>k.cid==x.c.id);if(clubs[c]?.paid==S)return;
+ db.runTransaction(async t=>{const b=ref('u_clubs',c),B=(await t.get(b)).data()||{};if(B.paid!=S)t.set(b,{paid:S,bank:(B.bank||0)+PART+merit(i)},{merge:true})}).catch(()=>{})})}
 let started=false;
 const checkName=n=>{if(!/^[^\/"\\]{3,20}$/.test(n))throw Error('Name must be 3-20 characters, without / \\ or quotes')};
 function claim(u,name){const b=db.batch();b.set(db.doc('names/'+name.toLowerCase()),{uid:u.uid});b.set(db.doc('users/'+u.uid),{name,email:u.email,status:'safe',paid:0});return b.commit()}
@@ -1100,12 +1141,13 @@ auth.onAuthStateChanged(async u=>{if(!u){me=null;show('menu');form(`Use the same
  const watch=(q,f)=>q.onSnapshot(s=>{f(s);render()},e=>toast('Database blocked: '+e.message));const map=s=>Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
  watch(db.collection('profiles'),s=>profiles=map(s));watch(db.collection('u_players'),s=>players=map(s));watch(db.collection('u_clubs'),s=>clubs=map(s));watch(db.collection('u_acts').where('season','==',S),s=>{acts=map(s);Object.values(acts).forEach(a=>a.src&&scout(a.src));for(const k in done)delete done[k]});
  const inbox={};['to','from'].forEach(k=>watch(db.collection('u_msgs').where(k,'==',me),s=>{Object.assign(inbox,map(s));msgs=Object.entries(inbox).map(([id,d])=>({id,...d}))}));
- setInterval(()=>{const now=Date.now();for(let r=0;r<38;r++)if(now>=kick(r)&&now<kick(r)+10*MIN)round(r).forEach(([h,b])=>[h,b].forEach(c=>{const i=mid(r,h)+'_'+c;if(clubs[c]?.mgr==me&&acts[i]?.in==null)ref('u_acts',i).set({season:S,by:me,in:Math.floor((now-kick(r))/MIN*9)+1},{merge:true})}));view()},3000)});}
-Object.assign(window,{luSet:(k,v)=>{if(k=='lg'){lg=v;md=null}else md=+v;document.activeElement.blur();view()},luSub:v=>{lsub=v;view()},luLook:k=>ref('u_players',me).set({look:k},{merge:true}).catch(e=>toast(e.message)),buy,accept,luClub:v=>{sclub=v;document.activeElement.blur();view()},luLg:v=>{slg=v;document.activeElement.blur();view()},luSee:u=>{viewId=u;tab=cur='manager';render()},luChat:u=>{viewId=me;tab=cur='manager';render();$('to').value=u},trade,manage,hire,work,send,act,luTab:x=>{tab=x;view()},luAuth:async k=>{try{const e=$('le').value.trim(),w=$('lp').value,n=$('ln').value.trim();
+ setInterval(()=>{payout();const now=Date.now();for(let r=0;r<38;r++)if(now>=kick(r)&&now<kick(r)+10*MIN)round(r).forEach(([h,b])=>[h,b].forEach(c=>{const i=mid(r,h)+'_'+c;if(clubs[c]?.mgr==me&&acts[i]?.in==null)ref('u_acts',i).set({season:S,by:me,in:Math.floor((now-kick(r))/MIN*9)+1},{merge:true})}));view()},3000)});}
+Object.assign(window,{luNews:v=>{nsub=v;view()},luApply:apply,luAsk:ask,luSignAI:signAI,luStop:()=>{neg=null;view()},luReply:reply,luPeer:u=>{peer=u||null;view()},luSend:()=>{send(peer);$('tx').value=$('am').value='';document.activeElement.blur()},luSet:(k,v)=>{if(k=='lg'){lg=v;md=null}else md=+v;document.activeElement.blur();view()},luSub:v=>{lsub=v;view()},luLook:k=>ref('u_players',me).set({look:k},{merge:true}).catch(e=>toast(e.message)),buy,accept,luClub:v=>{sclub=v;document.activeElement.blur();view()},luLg:v=>{slg=v;document.activeElement.blur();view()},luSee:u=>{viewId=u;tab=cur='manager';render()},luChat:u=>{peer=u;show('chat')},trade,manage,hire,work,send,act,luTab:x=>{tab=x;view()},luAuth:async k=>{try{const e=$('le').value.trim(),w=$('lp').value,n=$('ln').value.trim();
  if(k==2)await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());else if(k){checkName(n);if((await db.doc('names/'+n.toLowerCase()).get()).exists)throw Error('That name is taken');const c=await auth.createUserWithEmailAndPassword(e,w);await claim(c.user,n).catch(async x=>{await c.user.delete();throw x});location.reload()}else await auth.signInWithEmailAndPassword(e,w)}catch(x){const l=$('lerr');if(l)l.textContent=x.message}},luName:async()=>{try{const n=$('nn').value.trim().replace(/\s+/g,' ');checkName(n);await claim(auth.currentUser,n);location.reload()}catch(e){$('lerr').textContent='Could not save: '+e.message}},luOut:()=>auth.signOut().then(()=>location.reload())});
 
 const badge=i=>crest(W.clubs[CL[i].cid],22);
-const PAGES=[['home','News'],['match','Match'],['comps','Leagues'],['finance','Clubs'],['market','Transfers'],['inbox','People'],['manager','Manager']];
+ICO.chat='M4 4h16v12H9l-5 4z';
+const PAGES=[['home','News'],['match','Match'],['comps','Leagues'],['finance','Clubs'],['market','Transfers'],['inbox','People'],['chat','Messages'],['manager','Manager']];
 let form_='';const form=h=>{form_=h;if($('app').style.display!='grid')drawMenu()};
 const oldMenu=drawMenu,oldShow=show;
 window.drawMenu=()=>{oldMenu();const l=document.querySelector('#menu .mlist');if(l)l.innerHTML=form_||'<p class=mut>Connecting…</p>'};
