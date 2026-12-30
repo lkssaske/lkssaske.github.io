@@ -547,7 +547,7 @@ function start(callback) {
 
 </script>
 <script>
-const titles = {"1": "Win the Premier League title", "2": "Sign Messi and Ronaldo in the same team", "3": "Buy Santa", "4": "Reach a $100m portfolio", "5": "Reach a 90 OVR rating", "6": "First to reach 2030", "7": "Upgrade your stadium to level 5", "8": "Become a club chairman at any club", "9": "Win the league with Man United", "10": "Build a 90 OVR squad", "11": "Promote a League Two club to the Premier League", "12": "Reach the 2050 season"};
+const titles = {"1": "Win the Premier League title", "2": "Sign Messi and Ronaldo in the same team", "3": "Buy Santa", "4": "Reach a $100m portfolio", "5": "Reach a 90 OVR rating", "6": "First to reach 2030", "7": "Upgrade your stadium to level 5", "8": "Become a club chairman at any club", "9": "Win the league with Man United", "10": "Build a 90 OVR squad", "11": "Promote a League Two club to the Premier League", "12": "Reach the 2050 season", "13": "Make 3 long-form YouTube videos"};
 const qs = new URLSearchParams(location.search), valid = v => /^[A-Za-z0-9]+$/.test(v || "") ? v : "";
 const viewId = valid(qs.get("u")), chatId = valid(qs.get("chat"));
 let notes = [], bugs = [], wins = [], payouts = [], paypal = "", seen = 0, ppDraft = null, cards = null, follows = [], chats = [], messages = [], blocked = false, privateUid = null, marked = 0, stops = [], problem = "", search = "", openList = "", openColors = false;

@@ -524,8 +524,8 @@ function start(callback) {
 
 </script>
 <script>
-const titles = {"1": "Win the Premier League title", "2": "Sign Messi and Ronaldo in the same team", "3": "Buy Santa", "4": "Reach a $100m portfolio", "5": "Reach a 90 OVR rating", "6": "First to reach 2030", "7": "Upgrade your stadium to level 5", "8": "Become a club chairman at any club", "9": "Win the league with Man United", "10": "Build a 90 OVR squad", "11": "Promote a League Two club to the Premier League", "12": "Reach the 2050 season"};
-const prizes = {"1": 10, "2": 10, "3": 50, "4": 20, "5": 10, "6": 20, "7": 40, "8": 20, "9": 30, "10": 20, "11": 100, "12": 500};   // cents
+const titles = {"1": "Win the Premier League title", "2": "Sign Messi and Ronaldo in the same team", "3": "Buy Santa", "4": "Reach a $100m portfolio", "5": "Reach a 90 OVR rating", "6": "First to reach 2030", "7": "Upgrade your stadium to level 5", "8": "Become a club chairman at any club", "9": "Win the league with Man United", "10": "Build a 90 OVR squad", "11": "Promote a League Two club to the Premier League", "12": "Reach the 2050 season", "13": "Make 3 long-form YouTube videos"};
+const prizes = {"1": 10, "2": 10, "3": 50, "4": 20, "5": 10, "6": 20, "7": 40, "8": 20, "9": 30, "10": 20, "11": 100, "12": 500, "13": 40};   // cents
 const TABS = ["Challenges", "Players", "Withdrawals", "Bugs"];
 const money = c => "$" + (c / 100).toFixed(2), total = list => list.reduce((n, w) => n + w.cents, 0);
 const date = t => t ? t.toDate().toLocaleDateString("en-GB") : "";
@@ -566,7 +566,7 @@ function syncCards() {   // public card mirrors each player's status
 function shell() {
   root.innerHTML = `<nav class="tabs3">${TABS.map((t, i) => `<button data-tab="${i}">${t}</button>`).join("")}</nav><p id="note" role="status"></p>
     <div class="panel">${Object.entries(titles).map(([ch, t]) => `<section data-ch-id="${ch}"><h3>${t}</h3><span class="pill">Checking...</span><input list="names" placeholder="Paste player name" aria-label="Player name">
-      <button data-act="claim">Mark claimed</button><button class="alt" data-act="reopen">Reopen for a new winner</button><button class="alt" data-act="cancel">Cancel claim</button></section>`).join("")}<datalist id="names"></datalist></div>
+      <button data-act="claim">Mark claimed</button><button data-act="fix" hidden>Add missing money</button><button class="alt" data-act="reopen">Reopen for a new winner</button><button class="alt" data-act="cancel">Cancel claim</button></section>`).join("")}<datalist id="names"></datalist></div>
     <div class="panel"><input id="search" type="search" placeholder="Search by name or email" autocomplete="off"><p id="count" class="muted"></p><div id="players"></div></div>
     <div class="panel"><p>Verified payouts are paid on the 21st to 25th of every month.</p><div id="requests"></div></div>
     <div class="panel"><p>Approving a bug adds $0.10 to the player's balance.</p><div id="bugreports"></div></div>`;
@@ -586,6 +586,7 @@ function render() {
   root.querySelectorAll("[data-ch-id]").forEach(el => {
     const who = claims[el.dataset.chId]?.name, tag = el.querySelector(".pill");
     tag.textContent = who ? "Claimed by " + who : "Unclaimed"; tag.classList.toggle("good", !!who);
+    const c = claims[el.dataset.chId]; el.querySelector('[data-act="fix"]').hidden = !(c?.uid && !c.win);
   });
   $("#names").innerHTML = users.map(u => `<option value="${esc(u.name)}">`).join("");
   const fresh = bugs.filter(b => b.status === "pending").length;
@@ -653,12 +654,19 @@ root.addEventListener("click", e => {
       });
     }
     if (!claim) return alert("This challenge is not claimed.");
-    if (act === "reopen" && confirm("Reopen it? " + claim.name + " keeps the money.")) return run(() => db.doc("claims/" + ch).delete());
+    const request = db.doc(`claimRequests/${ch}_${claim.uid}`);
+    if (act === "fix" && claim.uid && !claim.win && confirm(`Add ${money(prizes[ch])} to ${claim.name}?`)) return run(async () => {
+      const b = db.batch(), win = db.collection("wins").doc();
+      b.set(win, { uid: claim.uid, ch: +ch, cents: prizes[ch], at: F.serverTimestamp(), payout: "" });
+      b.update(db.doc("claims/" + ch), { win: win.id });
+      await b.commit();
+    });
+    if (act === "reopen" && confirm("Reopen it? " + claim.name + " keeps the money.")) return run(async () => { const b = db.batch(); b.delete(db.doc("claims/" + ch)); b.delete(request); await b.commit(); });
     if (act === "cancel") {
       const win = wins.find(w => w.id === claim.win);
       if (win?.payout) return alert("That money is already in a withdrawal request. Reject the request first.");
       if (confirm("Cancel the claim and take back the money from " + claim.name + "?")) return run(async () => {
-        const b = db.batch(); b.delete(db.doc("claims/" + ch)); if (win) b.delete(db.doc("wins/" + win.id)); await b.commit();
+        const b = db.batch(); b.delete(db.doc("claims/" + ch)); b.delete(request); if (win) b.delete(db.doc("wins/" + win.id)); await b.commit();
       });
     }
     return;
@@ -716,12 +724,12 @@ root.addEventListener("click", e => {
   });
   if (act === "wipe" && confirm("Delete all comments by " + u.name + "?")) return run(async () => { const b = db.batch(); await removeAll(b, "comments", "uid", u.id); await b.commit(); });
   if (act === "unclaim" && confirm("Remove all claims by " + u.name + "? Money not yet requested is removed too.")) return run(async () => {
-    const b = db.batch(); await removeAll(b, "claims", "name", u.name);
+    const b = db.batch(); await removeAll(b, "claims", "name", u.name); await removeAll(b, "claimRequests", "uid", u.id);
     wins.filter(w => w.uid === u.id && !w.payout && w.ch).forEach(w => b.delete(db.doc("wins/" + w.id))); await b.commit();
   });
   if (act === "delete" && confirm("Delete " + u.name + " and everything they posted?")) return run(async () => {
     const b = db.batch();
-    for (const n of ["comments", "likes", "wins", "payouts", "bugs", "notices"]) await removeAll(b, n, "uid", u.id);
+    for (const n of ["comments", "likes", "wins", "payouts", "bugs", "notices", "claimRequests"]) await removeAll(b, n, "uid", u.id);
     for (const side of ["from", "to"]) await removeAll(b, "follows", side, u.id);
     await removeAll(b, "claims", "name", u.name);
     ["wallets/", "profiles/", "users/", "presence/"].forEach(p => b.delete(db.doc(p + u.id))); b.delete(db.doc("names/" + u.name.toLowerCase()));

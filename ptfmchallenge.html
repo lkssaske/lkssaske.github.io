@@ -689,6 +689,8 @@ async function sendClaim(s, ch) {
   delete sending[ch]; draw();
 }
 
+const prizes = {1: 10, 2: 10, 3: 50, 4: 20, 5: 10, 6: 20, 7: 40, 8: 20, 9: 30, 10: 20, 11: 100, 12: 500, 13: 40};   // cents, keep the same as account.html
+
 function drawInbox() {
   $("#inbox").hidden = !isAdmin;
   if (!isAdmin) return;
@@ -707,7 +709,11 @@ $("#inbox").addEventListener("click", e => {
   if (!confirm(`${status === "approved" ? "Verify" : "Reject"} ${r.name} for challenge ${r.ch}?`)) return;
   const batch = db.batch();
   batch.update(db.doc("claimRequests/" + r.id), { status });
-  if (status === "approved") batch.set(db.doc("claims/" + r.ch), { name: r.name, uid: r.uid }, { merge: true });
+  if (status === "approved") {   // the winner and their money are saved together
+    const win = db.collection("wins").doc();
+    batch.set(win, { uid: r.uid, ch: r.ch, cents: prizes[r.ch], at: firebase.firestore.FieldValue.serverTimestamp(), payout: "" });
+    batch.set(db.doc("claims/" + r.ch), { name: r.name, uid: r.uid, win: win.id });
+  }
   batch.commit().then(() => r.uid !== me.uid && sendMessage(r.uid, `Your claim for challenge ${r.ch} (${r.title}) was ${status}.`.slice(0, 500))
     .catch(err => alert("Saved, but the message was not sent: " + err.code)),
     err => alert("Not saved: " + err.code));
