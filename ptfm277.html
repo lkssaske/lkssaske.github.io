@@ -381,7 +381,7 @@ function newMatch(h,a,live,cup){const ut=G.me==h?0:G.me==a?1:-1,forms=[h,a].map(
  const xs=[h,a].map((c,i)=>i==ut?userXI():auto(c,forms[i])),bench=[h,a].map((c,i)=>i==ut?G.bn.map(j=>G.players[j]):benchFor(c,xs[i]));
  const m={h,a,ut,xs,bench,forms,str:[strength(h),strength(a)],ps:{},min:0,sc:[0,0],sh:[0,0],ot:[0,0],xg:[0,0],co:[0,0],fl:[0,0],pos:[0,0],nsub:[0,0],goals:[],cards:[],off:[],log:[],mom:[],xgT:[[0],[0]],live,cf:cup?1:0,end:90+R(1,5),st:'pre',ball:[50,50],side:0};
  xs.forEach(x=>x.forEach(p=>p&&(m.ps[p.id]=newPS(p))));calc(m);return m}
-function tac(m,k){if(k==m.ut)return{ment:G.ment,style:G.style,press:G.press,tempo:G.tempo,width:G.width,line:G.line};
+function tac(m,k){if(m.tk&&m.tk[k])return m.tk[k];if(k==m.ut)return{ment:G.ment,style:G.style,press:G.press,tempo:G.tempo,width:G.width,line:G.line};
  const d=m.str[k]-m.str[1-k];return{ment:d>6?'Attacking':d<-8?'Defensive':'Balanced',style:'Balanced',press:d>4?'High':'Medium',tempo:'Normal',width:'Normal',line:'Normal'}}
 function calc(m){m.T=[0,1].map(k=>{const roles=FM[m.forms[k]],t=tac(m,k),u=[0,0,0],w=[0,0,0];let n=0,gk=40,lead=0;
   m.xs[k].forEach((p,i)=>{if(!p)return;n++;const role=roles[i],e=effP(m,p,role);if(role=='GK'){gk=e*(1+(att(p,'Reflexes')-p.r/5)/60);return}RW[role].forEach((x,j)=>{u[j]+=x*e;w[j]+=x})});
@@ -394,6 +394,7 @@ function calc(m){m.T=[0,1].map(k=>{const roles=FM[m.forms[k]],t=tac(m,k),u=[0,0,
   if(k==m.ut){if(G.mst=='Tactician'){a*=1.012;def*=1.012;mid*=1.012}if(G.mst=='Pragmatist')def*=1.03;if(G.mst=='Attacking Coach')a*=1.03}
   if(k==m.ut&&G.day&&G.day.k===wkKey()){const q=G.day.prep;a*=1+q.att;def*=1+q.def;mid*=1+q.mid}
   if(k==0){a*=1.025;mid*=1.03}
+  const tr=m.tk?.[k]?.tr;if(tr=='Attacking')a*=1.03;if(tr=='Defending')def*=1.03;if(tr=='Technical')mid*=1.03;if(tr=='Physical'){a*=1.01;mid*=1.01;def*=1.01}
   const num=Math.pow(n/11,1.3);return{def:def*.65*num+gk*.35,mid:mid*num,att:a*num,gk,t,n}})}
 const say=(m,t,c)=>{if(m.live)m.log.unshift({m:m.min,t,c})};
 const rate=(m,p,d)=>{if(p)m.ps[p.id].rt=cl(m.ps[p.id].rt+d,3,10)};
@@ -984,24 +985,29 @@ let W,CL;const done={};
 let nm0;const filled={};
 function fill(id){ const need={GK:['GK','GK','GK'],DEF:['CB','CB','CB','CB','RB','RB','LB','LB'],MID:['DM','DM','CM','CM','CM','AM','AM'],ATT:['ST','ST','ST','RW','RW','LW','LW']};
  const c=G.clubs[id],b=base(c);for(const pos in need){const have=sen(id).filter(p=>p.pos==pos).map(p=>p.role);need[pos].forEach(role=>{const i=have.indexOf(role);if(i>=0){have.splice(i,1);return}if(sen(id).filter(p=>p.pos==pos).length<need[pos].length)mkP(id,pos,b+R(-8,4),R(18,33),{role})})}sen(id).forEach(giveNo);filled[id]=1}
-function scout(id){if(filled[id])return;seeded('sq'+S+id,()=>{G=W;const n=W.nid,m=W.nm;W.nid=1e5*(Object.keys(W.clubs).indexOf(id)+1);W.nm={...nm0};fill(id);W.nid=n;W.nm=m;sen(id).forEach(p=>p.home=id)})}
+function scout(id){if(filled[id])return;seeded('sq'+S+id,()=>{G=W;const n=W.nid,m=W.nm;W.nid=1e5*(Object.keys(W.clubs).indexOf(id)+1);W.nm={...nm0};unplace();fill(id);W.nid=n;W.nm=m;sen(id).forEach(p=>p.home||=id);place()})}
 function buildWorld(){seeded('world'+S,()=>{const all=genClubs(),ct=WORLD[0].k;G={v:5,ct,me:null,nid:0,nm:{},players:{},clubs:{}};
  all.forEach(c=>G.clubs[c.id]={...c,sq:1,s:{p:0,w:0,d:0,l:0,gf:0,ga:0,pt:0},form:[]});
  const top=all.filter(c=>c.lg==ct+'1').slice(0,20);
  top.forEach(({id})=>fill(id));nm0={...G.nm};const str=top.map(c=>strength(c.id));
  Object.values(G.players).forEach(p=>p.home=p.club);
-W=G;CL=top.map((c,i)=>({id:i,cid:c.id,n:c.name,r:str[i],price:Math.round(4e8*Math.pow(1.8,c.rep-6)/1e6)*1e6}))})}
+W=G;CL=top.map((c,i)=>({id:i,cid:c.id,n:c.name,r:str[i],price:Math.round(4e8*Math.pow(1.8,c.rep-6)/1e6)*1e6}));
+ all.filter(c=>!top.includes(c)).forEach(c=>{const i=CL.length;CL.push({id:i,cid:c.id,n:c.name,price:Math.round(4e8*Math.pow(1.8,c.rep-6)/1e6)*1e6,get r(){scout(c.id);return strength(c.id)}})})})}
 let me,P={},players={},clubs={},acts={},msgs=[],tab='match';
 const mid=(r,h)=>S+'_'+r+'_'+h;
 /* the game's own engine, seeded so every phone sees the same match */
-function sim(r,h,a,upto){const key=mid(r,h);return seeded(key,()=>{G=W;const ids=[CL[h].cid,CL[a].cid],mv=moves().filter(v=>v.r<=r),_=mv.forEach(v=>W.players[v.pid].club=CL[v.to].cid),m=newMatch(ids[0],ids[1],false,false),x=[h,a].map(c=>acts[key+'_'+c]||{}),human=[h,a].map(c=>!!clubs[c]?.mgr);
+function sim(r,h,a,upto){const key=mid(r,h);return seeded(key,()=>{G=W;const keep=W.me;W.me=null;const ids=[CL[h].cid,CL[a].cid],_u=unplace(),mv=moves().filter(v=>v.r<=r),_=mv.forEach(v=>W.players[v.pid].club=CL[v.to].cid),m=newMatch(ids[0],ids[1],false,false),x=[h,a].map(c=>acts[key+'_'+c]||{}),human=[h,a].map(c=>!!clubs[c]?.mgr);
  [0,1].forEach(k=>{if(human[k])m.nsub[k]=5});
+ [h,a].forEach((c,k)=>{const j=acts[key+'_'+c]?.tac;if(!j)return;const t=JSON.parse(j),used=new Set(),get=i=>{const p=W.players[i];if(!p||p.club!=ids[k]||used.has(i))return null;used.add(i);return p};
+  m.forms[k]=t.fm;const xi=t.xi.map(get),spare=auto(ids[k],t.fm).concat(sen(ids[k]));m.xs[k]=xi.map(p=>p||get(spare.find(q=>q&&!used.has(q.id))?.id));
+  const bn=t.bn.map(get).filter(Boolean);m.bench[k]=bn.length?bn:benchFor(ids[k],m.xs[k]);m.xs[k].forEach(p=>p&&(m.ps[p.id]=newPS(p)));(m.tk||(m.tk={}))[k]=t});calc(m);
+ m.live=true;
  while(m.min<Math.min(upto,m.end)){const t=m.min+1;
   [0,1].forEach(k=>(x[k].log||[]).filter(e=>e.m==t&&e.k=='sub').forEach(e=>{const o=m.xs[k].find(p=>p&&p.id==e.out),i=m.bench[k].find(p=>p.id==e.inn);if(o&&i)subIn(m,k,o,i)}));
   calc(m);[0,1].forEach(k=>{if(!human[k])return;const T=m.T[k],last=(x[k].log||[]).filter(e=>e.k!='sub'&&e.m<=t).pop();
    if(!(x[k].in<=t)){T.att*=.9;T.mid*=.9;T.def*=.9}if(last?.k=='attack'){T.att*=1.08;T.def*=.92}if(last?.k=='defend'){T.att*=.92;T.def*=1.08}});
   tick(m)}
- [...sen(ids[0]),...sen(ids[1])].forEach(p=>{p.inj=0;p.ban=0});mv.forEach(v=>{const p=W.players[v.pid];p.club=p.home});
+ [...sen(ids[0]),...sen(ids[1])].forEach(p=>{p.inj=0;p.ban=0});unplace();place();W.me=keep;
  return{g:m.sc.slice(),m,log:m.goals.map(q=>q.m+"' "+q.s.n)}})}
 const FV=()=>firebase.firestore.FieldValue;
 const stamp=t=>FV().arrayUnion(new Date().toISOString().slice(0,10)+' '+t);
@@ -1042,20 +1048,22 @@ function leagues(){if(!lg)return'<h2>Choose a league</h2>'+WORLD.map(w=>`<h3 cla
  const r=md==null?next:Math.min(md,rounds.length-1);
  let h=`<button class="btn s" onclick="luSet('lg','')">All leagues</button><h2 style="margin-top:8px">${LG[lg]}</h2>${tabs([['table','Table'],['fix','Fixtures'],...(lg=='eng1'?[['money','Prize money']]:[])],lsub,'luSub')}`;
  if(lsub=='money'&&lg=='eng1')return h+`<p class="mut">Every club gets ${eur(PART)} for taking part, plus prize money by final position. Paid into the transfer budget after the last matchday.</p><div class="tw"><table><tbody>${standings(lg).map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.c.name)}</td><td class="num">${eur(PART+merit(i))}</td></tr>`).join('')}</tbody></table></div>`;
- if(lsub=='table')return h+`<div class="tw"><table><thead><tr><th>#</th><th>Club</th>${['P','W','D','L','GD','Pts'].map(x=>`<th class="num">${x}</th>`).join('')}</tr></thead><tbody>${standings(lg).map((x,i)=>`<tr class="${x.c.id==mine?'me':''}"><td>${i+1}</td><td>${crest(x.c,16)} ${esc(x.c.name)}</td>${['p','w','d','l','gd','pt'].map(k=>`<td class="num">${k=='pt'?'<b>'+x.pt+'</b>':x[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+ if(lsub=='table')return h+`<div class="tw"><table><thead><tr><th>#</th><th>Club</th>${['P','W','D','L','GD','Pts'].map(x=>`<th class="num">${x}</th>`).join('')}</tr></thead><tbody>${standings(lg).map((x,i)=>`<tr class="${x.c.id==mine?'me':''}" onclick="luOpenClub(${CL.findIndex(k=>k.cid==x.c.id)})"><td>${i+1}</td><td>${crest(x.c,16)} ${esc(x.c.name)}</td>${['p','w','d','l','gd','pt'].map(k=>`<td class="num">${k=='pt'?'<b>'+x.pt+'</b>':x[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
  const side=id=>`${crest(W.clubs[id],18)}<span>${esc(W.clubs[id].name)}</span>`;
  return h+`<select onchange="luSet('md',this.value)" style="margin-bottom:8px">${rounds.map((_,i)=>`<option value="${i}" ${i==r?'selected':''}>Matchday ${i+1}, ${day(when(lg,i))}</option>`).join('')}</select><div class="pn">${rounds[r].map(([a,b])=>{const g=score(lg,r,a,b);return`<div class="fxr"><div>${side(a)}</div><b>${g?g.join(' - '):'v'}</b><div>${side(b)}</div></div>`}).join('')}</div>`}
 const own=(c,u)=>clubs[c]?.sh?.[u]||0;
 const SHARES=1e5,DIVCUT=.3;
 const shares=(c,u)=>Math.round(own(c,u)*1000);
-const lastPlayed=()=>{let r=37;while(r>=0&&Date.now()<kick(r)+10*MIN)r--;return r};
+const lastPlayed=(l='eng1')=>{let r=fx(l).length-1;while(r>=0&&Date.now()<when(l,r)+10*MIN)r--;return r};
+const lgOf=c=>W.clubs[CL[c].cid].lg;
 const startIdx=c=>{const d=clubs[c]||{};return(d.paid==S?d.idx0:d.idx)||1};
 /* price index after each matchday: beating expectations lifts it, dropping points lowers it */
 function priceLine(c){const id=CL[c].cid,me_=W.clubs[id].rep;let f=startIdx(c);const out=[Math.round(CL[c].price*f/SHARES)];
- for(let r=0;r<=lastPlayed();r++){const m=fx('eng1')[r].find(x=>x.includes(id));if(m){const k=m.indexOf(id),g=score('eng1',r,m[0],m[1]),d=me_-W.clubs[m[1-k]].rep,exp=cl((k?1.2:1.55)+d*.35,.3,2.6),pts=g[k]>g[1-k]?3:g[k]<g[1-k]?0:1;f=cl(f+(pts-exp)*.012,.5,2)}out.push(Math.round(CL[c].price*f/SHARES))}return out}
+ const L=lgOf(c);for(let r=0;r<=lastPlayed(L);r++){const m=fx(L)[r].find(x=>x.includes(id));if(m){const k=m.indexOf(id),g=score(L,r,m[0],m[1]),d=me_-W.clubs[m[1-k]].rep,exp=cl((k?1.2:1.55)+d*.35,.3,2.6),pts=g[k]>g[1-k]?3:g[k]<g[1-k]?0:1;f=cl(f+(pts-exp)*.012,.5,2)}out.push(Math.round(CL[c].price*f/SHARES))}return out}
 const sharePrice=c=>priceLine(c).pop();
-const clubPos=(c,upto)=>standings('eng1',upto).findIndex(x=>x.c.id==CL[c].cid);
-const divPerShare=i=>Math.round((PART+merit(i))*DIVCUT/SHARES);
+const clubPos=(c,upto)=>standings(lgOf(c),upto).findIndex(x=>x.c.id==CL[c].cid);
+const prize=(c,i)=>Math.round((PART+Math.max(0,merit(i)))*(lgOf(c)=='eng1'?1:Math.min(1,CL[c].price/4e8)));
+const divPerShare=(c,i)=>Math.round(prize(c,i)*DIVCUT/SHARES);
 const worth=u=>(players[u]?.cash||0)+CL.reduce((s,c)=>s+(shares(c.id,u)?sharePrice(c.id)*shares(c.id,u):0),0);
 const role=u=>{const o=CL.find(c=>own(c.id,u)>50),m=CL.find(c=>clubs[c.id]?.mgr==u),d=CL.find(c=>own(c.id,u));return o?'Chairman, '+o.n:m?'Manager, '+m.n:d?'Director, '+d.n:players[u]?.job=='scout'?'Scout':'Jobless'};
 const ref=(c,i)=>db.collection(c).doc(String(i));
@@ -1092,11 +1100,10 @@ function view(){if($('app').style.display!='grid'||!$('lumain'))return;CH={};chn
  $('clock').innerHTML=`<b>Season ${day(SS)} to ${day(SE)}</b><div class="tl">${WIN.map(([a,b])=>`<i style="left:${pc(a)}%;width:${pc(b)-pc(a)}%"></i>`).join('')}<u style="left:${pc(now)}%"></u></div>${winText()}. ${now>=kick(37)+10*MIN?'League season finished.':live?'Matchday '+(r+1)+' is live.':'Matchday '+(r+1)+': '+new Date(kick(r)).toLocaleString()}`;
  let h='';
  const side=c=>`<div class=side>${badge(c)}<b>${CL[c].n}</b><small class=mut>${clubs[c]?.mgr?nm(clubs[c].mgr):'CPU manager'}</small><span class=ovr title="Squad rating">${CL[c].r}</span></div>`;
- if(tab=='match')h=`<h2>Matchday ${r+1}</h2>`+round(r).map(([a,b])=>{const s=live?sim(r,a,b,min):null,mine=[a,b].find(c=>clubs[c]?.mgr==me);
-   return`<div class=uc><div class=duel>${side(a)}<div class=mid><strong>${s?s.g.join(' - '):'v'}</strong><small class=mut>${s?min+"'":''}</small></div>${side(b)}</div>${s&&s.log.length?`<div class="mut goals">${s.log.slice(-3).join(' · ')}</div>`:''}${live&&mine!=null?'<div class=acts>'+subs(s.m,mine==a?0:1)+['sub','attack','balanced','defend'].map(k=>`<button class="btn s" onclick="act(${r},${a},${mine},'${k}')">${k=='sub'?'Make a sub':k}</button>`).join('')+'</div>':''}</div>`}).join('');
+ if(tab=='match')h=matchPage(r,live,min);
  if(tab=='comps')h=leagues();
  if(tab=='finance')h=clubsPage();
- if(tab=='home')h=newsPage(r);
+ if(tab=='home')h=homePage(r);
  if(tab=='market')h=marketPage();
  if(tab=='inbox')h=people().sort((a,b)=>worth(b)-worth(a)).map((u,i)=>`<div class="uc prow" onclick="luSee('${esc(u)}')">${av(u)}<div><b>${i+1}. ${nm(u)}</b><br><small class=mut>${players[u]?esc(role(u))+' · '+eur(worth(u)):'Not in the game yet'}</small></div></div>`).join('')||'<div class=uc>No accounts loaded.</div>';
  if(tab=='manager'){const u=viewId||me,mine=u==me;
@@ -1116,22 +1123,45 @@ function newsPage(r){const items=Object.keys(players).flatMap(u=>(players[u].his
  let h=`<h2>News</h2>${tabs([['news','Headlines'],['res','Results']],nsub,'luNews')}`;
  if(nsub=='res')return h+(last<0?'<p class=mut>No matches played yet.</p>':`<h3 class="sec">Matchday ${last+1}</h3><div class=pn>${fx('eng1')[last].map(([a,b])=>`<div class=fxr><div>${esc(W.clubs[a].name)}</div><b>${score('eng1',last,a,b).join(' - ')}</b><div>${esc(W.clubs[b].name)}</div></div>`).join('')}</div>`);
  return h+`<article class="lead">${crest(top.c,48)}<div><h2>${top.p?esc(top.c.name)+' lead the '+LG.eng1:'A new season is here'}</h2><p>${top.p?top.pt+' points from '+top.p+' matches.':'Clubs are preparing for matchday 1.'}</p></div></article>`+items.map(n=>`<article class="story">${av(n.u)}<div><b>${nm(n.u)}</b> ${esc(n.t)}<div class=mut>${n.d}</div></div></article>`).join('')}
-let cview=null,pview=null;
+let mSel=null;
+function matchPage(r,live,min){G=W;const fs=round(r),mine=CL.findIndex(c=>clubs[c.id]?.mgr==me);let i=mSel??fs.findIndex(f=>f.includes(mine));if(i<0)i=0;const[a,b]=fs[i],m=sim(r,a,b,live?min:0).m,hc=W.clubs[m.h],ac=W.clubs[m.a],my=live?[a,b].indexOf(mine):-1;
+ const sc=k=>m.goals.filter(g=>g.k==k).map(g=>`${esc(short(g.s))} ${g.m}'`).join(', ');
+ let h=`<div class="pt"><h1>Matchday ${r+1}</h1><select style="width:auto" onchange="luM(this.value)">${fs.map(([x,y],j)=>`<option value="${j}" ${j==i?'selected':''}>${CL[x].n} v ${CL[y].n}</option>`).join('')}</select></div><div class="score"><div><div class="tm" style="justify-content:flex-end">${esc(hc.name)} ${crest(hc,30)}</div><div class="scorers">${sc(0)}</div></div><div><div class="sc">${live?m.sc[0]+' - '+m.sc[1]:'v'}</div><div class="mut">${live?min+"'":'Kick-off'}</div></div><div><div class="tm">${crest(ac,30)} ${esc(ac.name)}</div><div class="scorers">${sc(1)}</div></div></div>`;
+ if(my>=0)h+=`<div class="uc">${subs(m,my)}<div class="acts">${['sub','attack','balanced','defend'].map(k=>`<button class="btn s" onclick="act(${r},${a},${mine},'${k}')">${k=='sub'?'Make a sub':k}</button>`).join('')}</div></div>`;
+ const list=(k)=>panel(esc((k?ac:hc).name)+' · '+m.forms[k],m.xs[k].map((p,j)=>p?`<div class="li" onclick="openP(${p.id})"><span class="pos ${p.pos}">${FM[m.forms[k]][j]}</span><div class="g">${esc(p.n)}</div>${live?rat1(m.ps[p.id].rt):'<b>'+Math.round(p.r)+'</b>'}</div>`:'').join(''),'c6');
+ if(!live)return h+`<div class="grid">${list(0)}${list(1)}</div>`;
+ h+=tabs([['commentary','Commentary'],['stats','Stats'],['ratings','Ratings']],mTab,'luMT');
+ if(mTab=='ratings')return h+`<div class="grid">${list(0)}${list(1)}</div>`;
+ if(mTab=='stats'){const t=m.pos[0]+m.pos[1]||1,pc=Math.round(m.pos[0]/t*100);return h+panel('Match stats',[['Possession',pc+'%',100-pc+'%'],['Shots',...m.sh],['On target',...m.ot],['xG',...m.xg.map(x=>x.toFixed(2))],['Corners',...m.co],['Fouls',...m.fl]].map(([n,x,y])=>`<div class="kv"><b>${x}</b><span class="mut">${n}</span><b>${y}</b></div>`).join(''))}
+ M=m;const pitch=pitch2d();M=null;
+ return h+`<div class="grid">${panel('Live pitch',pitch,'c5')}${panel('Commentary',`<div style="max-height:52vh;overflow:auto">${m.log.map(l=>`<div class="cm ${l.c||''}"><b>${l.m}'</b><span>${esc(l.t)}</span></div>`).join('')}</div>`,'c7')}</div>`}
+function homePage(r){const c=myClub(),C=c>=0?W.clubs[CL[c].cid]:null,L=C?C.lg:'eng1',tb=standings(L),at_=Math.max(0,tb.findIndex(x=>x.c.id==C?.id)-3),f=fx(L).find((_,i)=>Date.now()<when(L,i)+10*MIN)?.find(x=>x.includes(C?.id));
+ const next=!C?`<p class="mut">You have no club yet.</p><button class="btn p wide" onclick="show('finance')">Find a manager job</button>`:f?`<h2>${esc(W.clubs[f[0]].name)} v ${esc(W.clubs[f[1]].name)}</h2><button class="btn p wide" onclick="show('tactics')">Team selection</button>`:'<p class="mut">No more fixtures this season.</p>';
+ return`<div class="grid">${panel('Next match',next,'c5')}${panel(LG[L],`<table><tbody>${tb.slice(at_,at_+7).map(x=>`<tr class="${x.c.id==C?.id?'me':''}" onclick="show('comps')"><td>${tb.indexOf(x)+1}</td><td>${esc(x.c.name)}</td><td class="num">${x.p}</td><td class="num"><b>${x.pt}</b></td></tr>`).join('')}</tbody></table>`,'c4')}${panel('Finances',kv('Your cash',eur(players[me]?.cash||0))+kv('Net worth',eur(worth(me)))+(C?kv('Transfer budget',eur(budget(c))):'')+`<button class="btn p wide" onclick="work()">Do today’s work</button>`,'c3')}<div class="c12">${newsPage(r)}</div></div>`}
+let cview=null,pview=null,clg='eng1',myT=null,myTc=null;
+const unplace=()=>moves().forEach(v=>{const p=W.players[v.pid];if(p)p.club=p.home});
+const place=()=>moves().forEach(v=>{const p=W.players[v.pid];if(p)p.club=CL[v.to].cid});
+const TK=['tr','fm','xi','bn','ment','style','press','tempo','width','line'];
+function useClub(c){G=W;scout(CL[c].cid);unplace();place();if(myTc!=c){myTc=c;const t=clubs[c]?.tac;myT=t?JSON.parse(t):null}
+ G.me=CL[c].cid;Object.assign(G,{tr:'Balanced',fm:'4-3-3',xi:[],bn:[],ment:'Balanced',style:'Balanced',press:'Medium',tempo:'Normal',width:'Normal',line:'Normal'},myT||{});if(!myT)autoXI()}
+function squadScreen(){const c=myClub();if(c<0){$('main').innerHTML=`<div class="pt"><h1>${tab[0].toUpperCase()+tab.slice(1)}</h1></div><p class="mut">You need a club first.</p><button class="btn p wide" onclick="show('finance')">Find a manager job</button>`;return}useClub(c);if(tab!='training')return RN[tab]();
+ $('main').innerHTML=`<div class="pt"><h1>Training</h1></div>`+panel('Focus for the next EPL match',`<div class="opts">${['Balanced','Attacking','Defending','Technical','Physical'].map(f=>`<button class="opt ${G.tr==f?'on':''}" onclick="luTr('${f}')"><b>${f}</b><div class="mut">${FOCUS[f].join(', ')||'No bias'}</div></button>`).join('')}</div>`)}
+function syncTac(){const c=CL.findIndex(x=>clubs[x.id]?.mgr==me);if(c<0||c>19)return;const j=clubs[c].tac;let r=0;while(r<38&&kick(r)<=Date.now())r++;if(!j||r>37)return;const h=round(r).find(f=>f.includes(c))[0],i=mid(r,h)+'_'+c;if(acts[i]?.tac!=j)ref('u_acts',i).set({season:S,tac:j},{merge:true}).catch(e=>toast(e.message))}
 const chg=(a,b)=>{const v=(a/b-1)*100;return`<small class="${v>0?'green':v<0?'red':'mut'}">${v>0?'▲':v<0?'▼':''} ${Math.abs(v).toFixed(1)}%</small>`};
 const mdLabels=n=>[...Array(n)].map((_,i)=>i?'MD'+i:'Start');
 const talkCard=()=>{if(!neg)return'';const c=CL[neg.c];return`<div class="pn talk"><h3>Contract talks: ${c.n}</h3><p>The board offers <b>${eur(neg.offer)}</b> a day. ${neg.left} counter offers left.</p><input id=ask type=number placeholder="Your salary demand per day"><div class=acts><button class="btn p" onclick="luAsk()">Propose</button><button class="btn" onclick="luSignAI(${neg.offer})">Accept offer</button><button class="btn" onclick="luStop()">Walk away</button></div></div>`};
 function clubsPage(){if(cview!=null)return clubPage(cview);
- const table_=standings('eng1');
- return'<h2>Clubs and shares</h2><p class=mut>Tap a club for its details, share price and jobs.</p>'+talkCard()+table_.map((x,i)=>{const c=CL.findIndex(k=>k.cid==x.c.id),l=priceLine(c),n=shares(c,me);
+ const table_=standings(clg);
+ return`<h2>Clubs and shares</h2><select onchange="luCl(this.value)">${[...new Set(Object.values(W.clubs).map(c=>c.lg))].map(l=>`<option value="${l}" ${l==clg?'selected':''}>${esc(lname(l))}</option>`).join('')}</select>`+'<p class=mut>Tap a club for its details, share price and jobs.</p>'+talkCard()+table_.map((x,i)=>{const c=CL.findIndex(k=>k.cid==x.c.id),l=priceLine(c),n=shares(c,me);
   return`<div class="uc prow" onclick="luClubView(${c})">${badge(c)}<div class=grow><b>${CL[c].n}</b><div class=mut>${ord(i+1)} · rating ${CL[c].r}${n?' · you own '+n.toLocaleString():''}</div></div><div class=price><b>${eur(l[l.length-1])}</b><br>${chg(l[l.length-1],l[0])}</div></div>`}).join('')}
-function clubPage(c){const C=CL[c],W_=W.clubs[C.cid],d=clubs[c]||{},l=priceLine(c),now=l[l.length-1],last=lastPlayed(),i=clubPos(c),row=standings('eng1')[i],n=shares(c,me),sold=Object.keys(d.sh||{}).reduce((s,u)=>s+shares(c,u),0),mine=CL.find(x=>clubs[x.id]?.mgr==me),chair=bossOf(c);
+function clubPage(c){const C=CL[c],W_=W.clubs[C.cid],d=clubs[c]||{},l=priceLine(c),now=l[l.length-1],last=lastPlayed(lgOf(c)),i=clubPos(c),row=standings(lgOf(c))[i],n=shares(c,me),sold=Object.keys(d.sh||{}).reduce((s,u)=>s+shares(c,u),0),mine=CL.find(x=>clubs[x.id]?.mgr==me),chair=bossOf(c);
  const holders=Object.keys(d.sh||{}).filter(u=>shares(c,u)>0).sort((a,b)=>shares(c,b)-shares(c,a));
  return`<div class=acts style="margin-bottom:8px"><button class="btn s" onclick="luClubView()">◂ All clubs</button></div>${talkCard()}
  <div class="uc prow">${crest(W_,48)}<div class=grow><h2>${C.n}</h2><div class=mut>${esc(W_.st)} · squad rating ${C.r}</div><div class=mut>${d.mgr?'Manager: '+nm(d.mgr):'Manager job vacant'}${chair?' · Chairman: '+nm(chair):''}</div></div></div>
- <div class=tiles><div><small>Price of 1 share</small><b>${eur(now)}</b>${chg(now,l[0])}</div><div><small>Club value</small><b>${eur(now*SHARES)}</b></div><div><small>Dividend per share</small><b>${eur(divPerShare(i))}</b><small class=mut>if season ended today</small></div><div><small>Your shares</small><b>${n.toLocaleString()}</b><small class=mut>worth ${eur(n*now)}</small></div></div>
+ <div class=tiles><div><small>Price of 1 share</small><b>${eur(now)}</b>${chg(now,l[0])}</div><div><small>Club value</small><b>${eur(now*SHARES)}</b></div><div><small>Dividend per share</small><b>${eur(divPerShare(c,i))}</b><small class=mut>if season ended today</small></div><div><small>Your shares</small><b>${n.toLocaleString()}</b><small class=mut>worth ${eur(n*now)}</small></div></div>
  <div class=uc><b>Buy or sell</b><div class=mut>${(SHARES-sold).toLocaleString()} of ${SHARES.toLocaleString()} shares for sale. Over 50,000 makes you chairman.</div><input id=qty type=number min=1 value=1><div class=acts><button class="btn p" onclick="luTrade(${c},1)">Buy</button><button class="btn" onclick="luTrade(${c},-1)">Sell</button></div><div class=mut>Dividends are paid into your cash when the season ends.</div></div>
  <div class=uc><b>Share price</b>${lineChart({series:[{name:'Price',color:C1,data:l}],labels:mdLabels(l.length),fmt:eur,area:1,title:'Share price'})}</div>
- <div class=uc><b>League position</b>${lineChart({series:[{name:'Position',color:C2,data:[...Array(last+1)].map((_,r)=>clubPos(c,r)+1)}],labels:[...Array(last+1)].map((_,r)=>'MD'+(r+1)),min:1,max:20,invert:1,tipFmt:v=>ord(v)})}</div>
+ <div class=uc><b>League position</b>${lineChart({series:[{name:'Position',color:C2,data:[...Array(last+1)].map((_,r)=>clubPos(c,r)+1)}],labels:[...Array(last+1)].map((_,r)=>'MD'+(r+1)),min:1,max:standings(lgOf(c)).length,invert:1,tipFmt:v=>ord(v)})}</div>
  <div class=uc><b>This season</b>${kv('Position',ord(i+1))}${kv('Won / Drawn / Lost',row.w+' / '+row.d+' / '+row.l)}${kv('Points',row.pt)}${kv('Transfer budget',eur(budget(c)))}</div>
  <div class=uc><b>Shareholders</b>${holders.map(u=>kv(nm(u),shares(c,u).toLocaleString()+' shares')).join('')||'<p class=mut>Nobody yet.</p>'}</div>
  <div class=acts><button class="btn" onclick="luSquad(${c})">View squad</button>${d.mgr==me?`<button class="btn" onclick="manage(${c})">Resign</button>`:!d.mgr&&!mine?`<button class="btn p" onclick="luApply(${c})">Apply for job</button>`:''}${shares(c,me)>SHARES/2?`<select onchange="hire(${c},this.value)"><option value="">Offer the job to…</option>${people().filter(u=>u!=me&&players[u]).map(u=>`<option value="${esc(u)}">${nm(u)}</option>`).join('')}</select>`:''}</div>`}
@@ -1169,13 +1199,13 @@ function chatPage(){const all=[...msgs].sort((a,b)=>a.at-b.at),other=m=>m.from==
  const talking=th.some(m=>open(m)&&['apply','offer'].includes(m.kind));
  return`<div class=chead><button class="btn s" onclick="luPeer()">Back</button>${av(peer)}<b>${nm(peer)}</b></div>${th.map(m=>`<div class="bub ${m.from==me?'me':''}">${esc(m.text)}${m.amt?'<div><b>Sent '+eur(m.amt)+'</b></div>':''}${open(m)?`<div class=acts>${m.kind=='apply'?btn(m,'agree','Agree')+btn(m,'counter','Counter')+btn(m,'no','Reject'):m.kind=='offer'?btn(m,'sign','Sign')+btn(m,'counter','Counter')+btn(m,'no','Reject'):m.kind=='bid'||m.kind=='job'?`<button class="btn s" onclick="accept('${m.id}')">Accept</button>`:''}</div>`:''}<small>${new Date(m.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('')}${talking?'<input id=cw type=number placeholder="Counter salary per day">':''}<div class=compose><input id=tx placeholder="Write a message"><input id=am type=number min=0 placeholder="€"><button class="btn p" onclick="luSend()">Send</button></div>`}
 const paying={},ready={};
-function payout(){if(!ready.clubs||!ready.acts||!ready.players||Date.now()<kick(37)+10*MIN)return;standings('eng1').forEach((x,i)=>{const c=CL.findIndex(k=>k.cid==x.c.id);if(clubs[c]?.paid==S||paying[c])return;paying[c]=1;
+function payout(){if(!ready.clubs||!ready.acts||!ready.players||Date.now()<kick(37)+10*MIN)return;[...new Set(['eng1',...Object.keys(clubs).filter(c=>CL[c]&&clubs[c].sh).map(c=>lgOf(c))])].forEach(L=>Date.now()>=when(L,fx(L).length-1)+10*MIN&&standings(L).forEach((x,i)=>{const c=CL.findIndex(k=>k.cid==x.c.id);if((L!='eng1'&&!clubs[c]?.sh)||clubs[c]?.paid==S||paying[c])return;paying[c]=1;
  const line=priceLine(c),idx0=startIdx(c),idx=line[line.length-1]*SHARES/CL[c].price;
  db.runTransaction(async t=>{const b=ref('u_clubs',c),B=(await t.get(b)).data()||{};if(B.paid==S)return;
-  const dps=divPerShare(i),list=Object.entries(B.sh||{}).map(([u,v])=>[u,Math.round(v*1000)]).filter(([,n])=>n>0),docs=[];
+  const dps=divPerShare(c,i),list=Object.entries(B.sh||{}).map(([u,v])=>[u,Math.round(v*1000)]).filter(([,n])=>n>0),docs=[];
   for(const[u]of list)docs.push((await t.get(ref('u_players',u))).data());
   let out=0;list.forEach(([u,n],k)=>{const P_=docs[k];if(!P_)return;const amt=n*dps;out+=amt;t.update(ref('u_players',u),{cash:P_.cash+amt,hist:stamp('Dividend '+eur(amt)+' from '+CL[c].n+' ('+n+' shares)')})});
-  t.set(b,{paid:S,bank:(B.bank||0)+PART+merit(i)-out,idx0,idx},{merge:true})}).catch(()=>{}).finally(()=>{paying[c]=0})})}
+  t.set(b,{paid:S,bank:(B.bank||0)+prize(c,i)-out,idx0,idx},{merge:true})}).catch(()=>{}).finally(()=>{paying[c]=0})}))}
 let started=false;
 const checkName=n=>{if(!/^[^\/"\\]{3,20}$/.test(n))throw Error('Name must be 3-20 characters, without / \\ or quotes')};
 function claim(u,name){const b=db.batch();b.set(db.doc('names/'+name.toLowerCase()),{uid:u.uid});b.set(db.doc('users/'+u.uid),{name,email:u.email,status:'safe',paid:0});return b.commit()}
@@ -1187,25 +1217,30 @@ auth.onAuthStateChanged(async u=>{if(!u){me=null;show('menu');form(`Use the same
  const watch=(q,f)=>q.onSnapshot(s=>{f(s);render()},e=>toast('Database blocked: '+e.message));const map=s=>Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
  watch(db.collection('profiles'),s=>profiles=map(s));watch(db.collection('u_players'),s=>{players=map(s);ready.players=1});watch(db.collection('u_clubs'),s=>{clubs=map(s);ready.clubs=1});watch(db.collection('u_acts').where('season','==',S),s=>{acts=map(s);Object.values(acts).forEach(a=>a.src&&scout(a.src));for(const k in done)delete done[k];ready.acts=1});
  const inbox={};['to','from'].forEach(k=>watch(db.collection('u_msgs').where(k,'==',me),s=>{Object.assign(inbox,map(s));msgs=Object.entries(inbox).map(([id,d])=>({id,...d}))}));
- setInterval(()=>{payout();const now=Date.now();for(let r=0;r<38;r++)if(now>=kick(r)&&now<kick(r)+10*MIN)round(r).forEach(([h,b])=>[h,b].forEach(c=>{const i=mid(r,h)+'_'+c;if(clubs[c]?.mgr==me&&acts[i]?.in==null)ref('u_acts',i).set({season:S,by:me,in:Math.floor((now-kick(r))/MIN*9)+1},{merge:true})}));view()},3000)});}
+ setInterval(()=>{payout();syncTac();const now=Date.now();for(let r=0;r<38;r++)if(now>=kick(r)&&now<kick(r)+10*MIN)round(r).forEach(([h,b])=>[h,b].forEach(c=>{const i=mid(r,h)+'_'+c;if(clubs[c]?.mgr==me&&acts[i]?.in==null)ref('u_acts',i).set({season:S,by:me,in:Math.floor((now-kick(r))/MIN*9)+1},{merge:true})}));view()},3000)});}
 Object.assign(window,{luClubView:c=>{cview=c??null;view();$('main').scrollTop=0},luOpenClub:c=>{cview=c;show('finance')},luPlayer:id=>{pview=id??null;view();$('main').scrollTop=0},luSquad:c=>{const x=W.clubs[CL[c].cid];slg=x.lg;sclub=x.id;pview=null;show('market')},luTrade:(c,d)=>{const q=Math.floor(+$('qty').value);if(!(q>0))return toast('Enter how many shares');document.activeElement.blur();trade(c,d*q)},luNews:v=>{nsub=v;view()},luApply:apply,luAsk:ask,luSignAI:signAI,luStop:()=>{neg=null;view()},luReply:reply,luPeer:u=>{peer=u||null;view()},luSend:()=>{send(peer);$('tx').value=$('am').value='';document.activeElement.blur()},luSet:(k,v)=>{if(k=='lg'){lg=v;md=null}else md=+v;document.activeElement.blur();view()},luSub:v=>{lsub=v;view()},luLook:k=>{const old=players[me]?.look;players[me]={...players[me],look:k};render();ref('u_players',me).set({look:k},{merge:true}).catch(e=>{players[me]={...players[me],look:old};render();toast('Picture not saved: '+e.message)})},buy,accept,luClub:v=>{sclub=v;document.activeElement.blur();view()},luLg:v=>{slg=v;document.activeElement.blur();view()},luSee:u=>{viewId=u;tab=cur='manager';render()},luChat:u=>{peer=u;show('chat')},trade,manage,hire,work,send,act,luTab:x=>{tab=x;view()},luAuth:async k=>{try{const e=$('le').value.trim(),w=$('lp').value,n=$('ln').value.trim();
  if(k==2)await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());else if(k){checkName(n);if((await db.doc('names/'+n.toLowerCase()).get()).exists)throw Error('That name is taken');const c=await auth.createUserWithEmailAndPassword(e,w);await claim(c.user,n).catch(async x=>{await c.user.delete();throw x});location.reload()}else await auth.signInWithEmailAndPassword(e,w)}catch(x){const l=$('lerr');if(l)l.textContent=x.message}},luName:async()=>{try{const n=$('nn').value.trim().replace(/\s+/g,' ');checkName(n);await claim(auth.currentUser,n);location.reload()}catch(e){$('lerr').textContent='Could not save: '+e.message}},luOut:()=>auth.signOut().then(()=>location.reload())});
 
 const badge=i=>crest(W.clubs[CL[i].cid],22);
 ICO.chat='M4 4h16v12H9l-5 4z';
-const PAGES=[['home','News'],['match','Match'],['comps','Leagues'],['finance','Clubs'],['market','Players'],['inbox','People'],['chat','Messages'],['manager','Manager']];
+const PAGES=[['home','Home'],['chat','Inbox'],['squad','Squad'],['tactics','Tactics'],['training','Training'],['match','Match'],['comps','Leagues'],['market','Transfers'],['finance','Clubs'],['inbox','People'],['manager','Manager']];
 let form_='';const form=h=>{form_=h;if($('app').style.display!='grid')drawMenu()};
 const oldMenu=drawMenu,oldShow=show;
 window.drawMenu=()=>{oldMenu();const l=document.querySelector('#menu .mlist');if(l)l.innerHTML=form_||'<p class=mut>Connecting…</p>'};
-window.save=()=>{};
+window.save=()=>{if(!['tactics','training'].includes(tab)||!me)return;const c=CL.findIndex(x=>clubs[x.id]?.mgr==me);if(c<0||c!=myTc)return;myT=Object.fromEntries(TK.map(k=>[k,G[k]]));const j=JSON.stringify(myT);clubs[c].tac=j;ref('u_clubs',c).set({tac:j},{merge:true}).then(syncTac).catch(e=>toast(e.message))};
+window.openP=id=>{show('market');pview=id;view();$('main').scrollTop=0};
+window.luM=v=>{mSel=+v;document.activeElement.blur();view()};window.luMT=v=>{mTab=v;view()};window.luTr=f=>{G.tr=f;save();render()};
+window.luCl=l=>{clg=l;document.activeElement.blur();view()};
 window.show=k=>{viewId=me;if(k!=tab){if(k!='finance')cview=null;pview=null}else cview=pview=null;if(k=='menu'||!me)return oldShow('menu');if(!PAGES.some(p=>p[0]==k))k='home';tab=k;cur=k;$('menu').style.display=$('setup').style.display='none';$('app').style.display='grid';render();$('main').scrollTop=0};
 window.render=()=>{if(!me||$('app').style.display!='grid')return;
  $('side').innerHTML=`<div class="brand">STM<span>27</span></div>`+PAGES.map(([k,n])=>`<button class="${tab==k?'on':''}" onclick="show('${k}')"><svg viewBox="0 0 24 24"><path d="${ICO[k]}"/></svg><span>${n}</span></button>`).join('');
  const i=myClub(),c=i>=0?W.clubs[CL[i].cid]:null;document.documentElement.style.setProperty('--club',c&&c.col!='#111'?c.col:'#2b2b33');
  $('top').innerHTML=`${av(me)}${c?crest(c,30):''}<div style="min-width:0"><div class="cn">${nm(me)}</div><div class="mut">${esc(role(me))}</div></div><div class="sp"></div><div class="stat"><span class="mut">Cash</span><b>${eur(players[me]?.cash||0)}</b></div>`;
+ if(['squad','tactics','training'].includes(tab))return squadScreen();
  if(!$('lumain'))$('main').innerHTML='<div id="clock" class="mut" style="margin-bottom:8px"></div><div id="lumain"></div>';view()};
 open_();
 
 })();
 </script>
+<style>.pcard{background:var(--pn);color:inherit;border:1px solid var(--ln);border-radius:8px;box-shadow:none}.cover{height:44px;background:var(--club)}.pcard .btn:not(.p){color:inherit;background:var(--pn2)}.stats div{background:var(--pn2)}.stats b{color:inherit}.pav{background:var(--club)}</style>
 </body></html>
