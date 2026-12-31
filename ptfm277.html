@@ -200,11 +200,11 @@ const WORLD=[
 ];
 const CONTCUP={eur:'Euro Champions Cup',afr:'Africa Champions Cup',ame:'Americas Champions Cup'};
 const CTRY={},LG={},LGI={};
-const budgetFor=r=>{const t=[7e4,7e4,1.5e5,3e5,1.2e6,4.5e6,9e6,18e6,32e6,55e6,85e6],i=Math.floor(r);return Math.round((t[i]+((t[i+1]||t[i])-t[i])*(r-i))/1e4)*1e4};
+const budgetFor=r=>{const t=[3e5,3e5,6e5,1.5e6,4e6,12e6,22e6,40e6,75e6,13e7,2e8],i=Math.floor(r);return Math.round((t[i]+((t[i+1]||t[i])-t[i])*(r-i))/1e4)*1e4};
 WORLD.forEach(c=>{CTRY[c.k]=c;c.divs.forEach(([name,hi,lo],t)=>{const k=c.k+(t+1);LG[k]=name;LGI[k]={ct:c.k,tier:t,hi}})});
 const ladder=ct=>CTRY[ct].divs.map((d,t)=>ct+(t+1));
 const PR=l=>budgetFor(LGI[l].hi)*.85;
-const CUPF=l=>cl(PR(l)/70e6,.01,1.3);
+const CUPF=l=>cl(PR(l)/130e6,.01,1.3);
 const SUF=['Park','Arena','Stadium','Ground','Road'];
 function genClubs(){const out=[];WORLD.forEach(c=>c.divs.forEach(([dn,hi,lo,list],t)=>{const rows=list.split(';');rows.forEach((row,i)=>{const[name,col,id,st]=row.split('~'),rep=Math.round((hi-(hi-lo)*i/(rows.length-1))*10)/10;
  const cid=id||c.k+'-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -273,10 +273,13 @@ function mkP(cid,pos,r,age,o={}){const id=++G.nid;const nat=o.nat||natFor(cid),n
  G.players[id]=p;return p}
 const attr=(p,i)=>cl(Math.round(p.r/5-1+p.off[i]),1,20);
 const att=(p,k)=>attr(p,AI(k));
-const val=p=>{const v=20000*Math.pow(1.19,p.r-45)*(p.age<=21?1.35+(p.pot-p.r)/50:p.age<=24?1.2:p.age>=34?.3:p.age>=31?.6:1)*(p.ctr<=1?.7:1);const m=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-2));return Math.round(v/m)*m};
-const wage=p=>p.w||Math.max(300,Math.round(300*Math.pow(1.12,p.r-45)/50)*50);
+// price and weekly wage by rating: [rating, amount], smooth curve between points
+const curve=(t,r)=>{let i=0;while(i<t.length-2&&r>t[i+1][0])i++;const[a,x]=t[i],[b,y]=t[i+1];return x*Math.pow(y/x,(r-a)/(b-a))};
+const VT=[[45,5e4],[55,3e5],[65,25e5],[70,7e6],[75,18e6],[80,4e7],[85,8e7],[90,15e7],[95,22e7]],WT=[[45,500],[55,2e3],[65,1e4],[70,2e4],[75,4e4],[80,8e4],[85,15e4],[90,28e4],[95,4e5]];
+const val=p=>{const v=curve(VT,p.r)*(p.age<=21?1.15+Math.max(0,p.pot-p.r)/40:p.age<=24?1.15:p.age>=34?.2:p.age>=31?.55:1)*(p.ctr<=1?.65:1);const m=Math.pow(10,Math.max(0,Math.floor(Math.log10(v))-2));return Math.round(v/m)*m};
+const wage=p=>p.w||Math.max(300,Math.round(curve(WT,p.r)/100)*100);
 const sen=cid=>Object.values(G.players).filter(p=>p.club===cid&&!p.acad),aca=cid=>Object.values(G.players).filter(p=>p.club===cid&&p.acad);
-const base=c=>Math.round(44+c.rep*3.6);
+const base=c=>Math.round(52+c.rep*3.1);
 const avail=p=>!!p&&!p.inj&&!(p.ban>0);
 const avgR=p=>p.ap?p.rs/p.ap:0;
 const short=p=>{const a=p.n.split(' ');return a[a.length-1]};
@@ -304,7 +307,7 @@ function newCareer(cid,o){
   acLvl:o.style=='Youth Developer'?2:1,trLvl:0,stLvl:0,proj:[],bqd:{},train:{focus:'Balanced',int:'Normal'},fin:[],ledger:{},posHist:[],confHist:[60],rec:{p:0,w:0,d:0,l:0},short:[],scout:{},jobs:[]};
  all.forEach(c=>{G.clubs[c.id]={...c,sq:sq.has(c.id)?1:0,s:{p:0,w:0,d:0,l:0,gf:0,ga:0,pt:0},form:[]};if(c.id==cid)G.money=c.budget});
  for(const c of Object.values(G.clubs)){if(!c.sq)continue;const b=base(c);
-  if(c.sq&&c.rep>=7)for(let i=0;i<3;i++)mkP(c.id,P(['ATT','MID','ATT','DEF']),b+R(5,9),R(21,31));
+  if(c.sq&&c.rep>=7)for(let i=0;i<3;i++)mkP(c.id,P(['ATT','MID','ATT','DEF']),b+R(3,8),R(21,31));
   const need={GK:['GK','GK','GK'],DEF:['CB','CB','CB','CB','RB','RB','LB','LB'],MID:['DM','DM','CM','CM','CM','AM','AM'],ATT:['ST','ST','ST','RW','RW','LW','LW']};
   for(const pos in need){const have=sen(c.id).filter(p=>p.pos==pos).map(p=>p.role);need[pos].forEach(role=>{const i=have.indexOf(role);if(i>=0){have.splice(i,1);return}if(sen(c.id).filter(p=>p.pos==pos).length<need[pos].length)mkP(c.id,pos,b+R(-8,4),R(18,33),{role})})}
   for(let i=0;i<4;i++)mkP(c.id,P(POS),b-20+R(0,8),R(16,18),{acad:true,pot:b+R(0,14)});
@@ -454,8 +457,14 @@ function applyRes(m){ratings(m);const r=[0,1].map(k=>m.sc[k]>m.sc[1-k]?'W':m.sc[
  m.cards.filter(c=>!c.red).forEach(c=>{c.p.yc++;if(c.p.yc%5==0){c.p.ban=2;if(c.p.club==G.me)msg('League office','Suspension: '+c.p.n,`${c.p.n} has picked up ${c.p.yc} yellow cards and is banned for the next match.`)}});m.res=r}
 function simQuick(h,a,cup){const m=newMatch(h,a,false,cup);while(m.min<m.end)tick(m);applyRes(m);return m}
 // ================= WEEKLY FLOW, TRAINING, FINANCE, SEASON END =================
+const clubScale=()=>cl(Math.pow(G.clubs[G.me].rep/10,2),.02,1);
+// one-off stadium projects: [name, cost, weekly income, weekly upkeep, note]
+const EXTRAS={box:['Hospitality suites',25e6,.04,.008,'Corporate seats'],shop:['Club megastore',8e6,.02,.005,'Shirt sales'],fan:['Fan zone',5e6,.012,.003,'Food and events'],heat:['Hybrid pitch and heating',3e6,0,.003,'Fewer injuries'],med:['Medical centre',12e6,0,.008,'Faster recovery']};
+const xcost=k=>Math.round(EXTRAS[k][1]*clubScale()/1e4)*1e4,owned=()=>(G.ex=G.ex||[]);
+function buyX(k){const c=xcost(k);if(owned().includes(k))return;if(G.money<c)return toast('The board says we cannot afford '+M$(c));book('Facilities',-c);G.ex.push(k);toast(EXTRAS[k][0]+' built');save();render()}
+const exHTML=()=>'<h3>Stadium projects</h3>'+Object.entries(EXTRAS).map(([k,e])=>{const has=owned().includes(k);return`<div class="kv"><span>${e[0]}<div class="mut">${e[4]}. ${has?'Built':M$(xcost(k))}</div></span><button class="btn s" ${has?'disabled':''} onclick="buyX('${k}')">Build</button></div>`}).join('');
 const FAC={acLvl:'Youth Academy',trLvl:'Training Ground',stLvl:'Stadium'};
-const fcost=k=>Math.round(Math.max(50000,G.inc*4)*((G[k]||0)+1)*(k=='stLvl'?2:1)/1e4)*1e4;
+const fcost=k=>Math.round(({acLvl:[4,8,15,25,40],trLvl:[5,10,18,30,45],stLvl:[15,35,70,130,220]})[k][Math.min(4,G[k]||0)]*1e6*clubScale()/1e4)*1e4;
 const FOCUS={Balanced:[],Attacking:['Finishing','Dribbling','First Touch','Vision'],Defending:['Tackling','Positioning','Heading','Strength'],Technical:['Passing','First Touch','Crossing','Dribbling'],Physical:['Pace','Acceleration','Stamina','Strength','Jumping'],'Rest & Recovery':[]};
 const INT={Light:{g:.6,rec:30,inj:.0008},Normal:{g:1,rec:24,inj:.003},Heavy:{g:1.45,rec:17,inj:.009}};
 const wageBill=()=>sum(sen(G.me).map(wage))+aca(G.me).length*200;
@@ -488,7 +497,10 @@ function train(){const I=INT[G.train.int],f=G.train.focus,rest=f=='Rest & Recove
  Object.values(G.players).forEach(p=>{if(p.club!=G.me)p.cond=100;if(p.acad&&p.r<p.pot&&Math.random()<.04+(p.club==G.me?G.acLvl*.012:0))p.r=Math.min(p.pot,p.r+1)})}
 
 function weekly(){const me=G.clubs[G.me];
- book('TV & league money',G.inc*.45);book('Sponsorship',G.inc*(.22+G.stLvl*.02));book('Wages',-wageBill());book('Running costs',-G.inc*.03*(G.acLvl+G.trLvl+G.stLvl));
+ book('TV & league money',G.inc*.55);
+ owned().forEach(k=>{const e=EXTRAS[k];if(e[2])book('Commercial',G.inc*e[2]);book('Project upkeep',-G.inc*e[3])});
+ book('Staff salaries',-wageBill()*.08);book('Stadium maintenance',-G.inc*.02*(1+G.stLvl*.3));book('Travel & medical',-G.inc*.02);
+ ['med','heat'].forEach(k=>{if(owned().includes(k))sen(G.me).forEach(p=>{if(p.inj>1&&Math.random()<.15)p.inj--})});book('Sponsorship',G.inc*(.22+G.stLvl*.02));book('Wages',-wageBill());book('Running costs',-G.inc*.03*(G.acLvl+G.trLvl+G.stLvl));
  G.proj=G.proj.filter(j=>{if(G.week<j.d)return 1;G[j.k]=Math.min(5,G[j.k]+1);msg('Board',FAC[j.k]+' upgrade complete','Level '+G[j.k]+' is now open.');return 0});
  sen(G.me).forEach(p=>{if(p.inj>0&&!p.im){p.im=1}if(!p.inj)p.im=0;p.mor=cl(Math.round(p.mor+((G.mst=='Motivator'?76:68)-p.mor)*.08),15,100);
   if(p.mor<38&&!p.upset){p.upset=1;msg(p.n,'I want to talk about my situation',`Boss, I am not happy at the moment. I want more minutes on the pitch. (Morale: ${morW(p.mor)})`,[{l:'Promise him more game time',t:'promise',d:{p:p.id}},{l:'Tell him to earn it',t:'earn',d:{p:p.id}}])}if(p.mor>55)p.upset=0});
@@ -544,7 +556,7 @@ function endSeason(){Object.keys(LG).forEach(l=>{for(let r=(l==G.clubs[G.me].lg?
  G.fin.push([shortDate(0),Math.round(G.money)]);news(`Season ${label} complete.`);save();
  if(G.conf<=0){sacked();return}show('home');
  modal(`<div class="splashimg"><img src="PATCH/SPLASHSCREEN/endseasonsplash.png" onerror="this.remove()"><h2>Season ${label} review</h2></div><p>${text}</p>${aw.join('')}<button class="btn p wide" onclick="closeM();showAd()">Start ${G.season}/${String(G.season+1).slice(2)}</button>`)}
-function swapClub(){if(!G.next||!G.clubs[G.next])return;const c=G.clubs[G.next];G.me=c.id;G.next=null;G.money=Math.round(c.budget*.4);G.conf=60;G.acLvl=1;G.trLvl=0;G.stLvl=0;G.proj=[];G.xi=[];G.bn=[];G.inc=sum(sen(c.id).map(wage));G.fin=[];G.confHist=[60];sen(c.id).forEach(ensureHist);
+function swapClub(){if(!G.next||!G.clubs[G.next])return;const c=G.clubs[G.next];G.me=c.id;G.next=null;G.money=Math.round(c.budget*.4);G.conf=60;G.acLvl=1;G.trLvl=0;G.stLvl=0;G.ex=[];G.proj=[];G.xi=[];G.bn=[];G.inc=sum(sen(c.id).map(wage));G.fin=[];G.confHist=[60];sen(c.id).forEach(ensureHist);
  msg('Board','Welcome to '+c.name,`You are the new manager of ${c.name} (${LG[c.lg]}). Transfer budget ${M$(G.money)}.`);news('Appointed manager of '+c.name+'.')}
 // ================= UI: widgets =================
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)};
@@ -861,7 +873,7 @@ function nSign(w,y,role){const p=G.players[N.id],s=p.club&&G.clubs[p.club];if(s)
 
 // ================= FINANCES =================
 RN.finance=()=>{const L=Object.entries(G.ledger),inc=L.filter(x=>x[1]>0),out=L.filter(x=>x[1]<0),rows=a=>a.sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).map(([k,v])=>kv(k,`<span class="${v>0?'green':'red'}">${M$(v)}</span>`)).join('')||'<p class="mut">Nothing yet.</p>';
- $('main').innerHTML=`<div class="pt"><h1>Finances</h1></div><div class="grid">${panel('Bank balance over time',lineChart({series:[{name:'Balance',color:C3,data:G.fin.map(x=>x[1])}],labels:G.fin.map(x=>x[0]),fmt:M$,area:1,h:220,w:innerWidth<721?340:900}),'c12',`<b>${M$(G.money)}</b>`)}${panel('Income this season',rows(inc),'c4')}${panel('Spending this season',rows(out),'c4')}${panel('Facilities',Object.entries(FAC).map(([k,n])=>{const b=G.proj.find(j=>j.k==k);return`<div class="kv"><span>${n} · level ${G[k]}/5<div class="mut">${b?'Building':G[k]>=5?'Maxed':'Next '+M$(fcost(k))}</div></span><button class="btn s" ${b||G[k]>=5?'disabled':''} onclick="fac('${k}')">Request</button></div>`}).join('')+kv('Wage bill',M$(wageBill())+'/wk'),'c4')}</div>`};
+ $('main').innerHTML=`<div class="pt"><h1>Finances</h1></div><div class="grid">${panel('Bank balance over time',lineChart({series:[{name:'Balance',color:C3,data:G.fin.map(x=>x[1])}],labels:G.fin.map(x=>x[0]),fmt:M$,area:1,h:220,w:innerWidth<721?340:900}),'c12',`<b>${M$(G.money)}</b>`)}${panel('Income this season',rows(inc),'c4')}${panel('Spending this season',rows(out),'c4')}${panel('Facilities',Object.entries(FAC).map(([k,n])=>{const b=G.proj.find(j=>j.k==k);return`<div class="kv"><span>${n} · level ${G[k]}/5<div class="mut">${b?'Building':G[k]>=5?'Maxed':'Next '+M$(fcost(k))}</div></span><button class="btn s" ${b||G[k]>=5?'disabled':''} onclick="fac('${k}')">Request</button></div>`}).join('')+kv('Wage bill',M$(wageBill())+'/wk')+exHTML(),'c4')}</div>`};
 function fac(k){const c=fcost(k),n=FAC[k];if(G.money<c)return toast('The board says we cannot afford '+M$(c));if(Math.random()<cl(.3+G.conf/150,.1,.9)){book('Facilities',-c);G.proj.push({k,d:G.week+3+G[k]});msg('Board',n+' upgrade approved',`${M$(c)} committed. Work takes about ${3+G[k]} weeks.`);toast('Approved')}else{G.conf=cl(G.conf-2,0,100);toast('The board rejected it. Improve results first.')}save();closeM();render()}
 
 // ================= INBOX =================
