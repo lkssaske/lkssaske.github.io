@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Water Sort: The Apothecary</title>
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-tap-highlight-color:transparent}
+:root{--noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+--wood:var(--noise),repeating-linear-gradient(93deg,#0000 0 9px,#0003 10px 12px,#0000 13px 23px),linear-gradient(#7a4a2b,#4a2a17)}
+html,body{height:100%}
+body{font:700 15px Nunito,system-ui,sans-serif;color:#f6ead0;background:#102b2a}
+.screen{display:none;flex-direction:column;height:100%;max-width:620px;margin:auto;gap:10px;position:relative;overflow:hidden;
+padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+background:var(--noise),repeating-linear-gradient(90deg,#0000 0 58px,#0006 58px 60px,#fff1 60px 61px),repeating-linear-gradient(#0000 0 58px,#0006 58px 60px,#fff1 60px 61px),radial-gradient(circle at 50% 35%,#2c6a62,#0d2624 80%)}
+.screen.on{display:flex}
+h1{font:44px/1.05 "Alfa Slab One",Georgia,serif;color:#f4c96b;text-shadow:0 2px #8a5a17,0 5px #3b2408,0 10px 18px #000a}
+button{font:900 16px Nunito,system-ui,sans-serif;color:#3a2206;cursor:pointer;border:2px solid #6b4510;border-radius:10px;padding:11px 18px;
+background:var(--noise),linear-gradient(#ffe6a3,#d9a441 48%,#b67d22 52%,#e0b052);box-shadow:inset 0 1px #fff8,0 4px #4a2f08,0 7px 12px #0007}
+button:active{transform:translateY(3px);box-shadow:0 1px #4a2f08}
+button:disabled{filter:grayscale(.8) brightness(.65);cursor:default}
+button:focus-visible{outline:3px solid #fff}
+.wood{background:var(--wood);border:3px solid #2a160b;border-radius:14px;box-shadow:inset 0 0 0 2px #b9824a88,0 8px 18px #0008}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px}
+.bar b{text-align:center;text-shadow:0 2px #000}
+canvas{display:block;width:100%;touch-action:none}
+.sign{text-align:center;padding:20px 10px}
+#demoBox{flex:1;min-height:0}
+.stack{display:flex;flex-direction:column;gap:14px;padding:16px}
+.big{font-size:21px;padding:15px}
+#grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(5,1fr);gap:11px;padding:12px;align-content:start}
+#grid h3{grid-column:1/-1;font:19px "Alfa Slab One",Georgia,serif;color:#f4c96b;text-align:center}
+#grid button{padding:8px 0 6px}
+.stars{display:flex;justify-content:center;gap:3px;height:11px;margin-top:3px}
+.stars i{width:11px;height:11px;background:#5a3a1266;clip-path:polygon(50% 0,63% 35%,100% 38%,71% 61%,81% 98%,50% 77%,19% 98%,29% 61%,0 38%,37% 35%)}
+.stars i.f{background:#b3261e}
+#play{flex:1;min-height:0}
+.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px}
+#over{position:absolute;inset:0;background:#000a;display:none;place-items:center;z-index:2}
+#over.on{display:grid}
+.card{width:min(88%,320px);padding:24px 20px;text-align:center;display:flex;flex-direction:column;gap:14px;border-radius:8px;color:#3a2a14;border:8px double #8a6228;background:var(--noise),radial-gradient(#fbf0cf,#dcc18a);box-shadow:0 20px 50px #000c}
+.card h2{font:28px "Alfa Slab One",Georgia,serif}
+.card .stars{height:34px}.card .stars i{width:34px;height:34px}
+</style>
+</head>
+<body>
+<section class="screen on" id="menu">
+ <div class="wood sign"><h1>Water Sort</h1><p>The Apothecary</p></div>
+ <div id="demoBox"><canvas id="demo"></canvas></div>
+ <div class="wood stack">
+  <button class="big" id="playBtn"></button>
+  <button id="levelsBtn">Choose a level</button>
+  <button id="soundBtn"></button>
+ </div>
+</section>
+<section class="screen" id="levels">
+ <div class="wood bar"><button data-go="menu">Back</button><b id="total"></b></div>
+ <div class="wood" id="grid"></div>
+</section>
+<section class="screen" id="game">
+ <div class="wood bar"><button data-go="menu">Menu</button><b id="label"></b><b id="movesL"></b></div>
+ <div id="play"><canvas id="board"></canvas></div>
+ <div class="wood tools"><button id="undo"></button><button id="restart">Restart</button><button id="extra">Add tube</button></div>
+ <div id="over"><div class="card"><h2 id="oTitle"></h2><div class="stars" id="oStars"></div><p id="oText"></p><button id="oMain"></button><button id="oAlt">Level select</button></div></div>
+</section>
+<script>
+const $=id=>document.getElementById(id),TOTAL=120,KEY="waterSortSaveV1";
+const COL=["#e5484d","#f7c81e","#3f51e0","#52b7f2","#f4791f","#6b7280","#2fbf71","#ee5fa7","#9b4fd6","#12a594","#a4cf2a","#9a5b2c"];
+let save={};try{save=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+let unlocked=Math.min(TOTAL,save.unlocked||1),done=new Set(save.completed||[]),stars=save.stars||{},sound=save.soundOn!==false;
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify({unlocked,completed:[...done],stars,soundOn:sound}))}catch(e){}};
+function onLevelCompleteHook(level,next){next()}
+
+let ac;
+function tone(f,d=.1,f2=f,type="sine",vol=.08){
+ if(!sound)return;
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+ const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+ o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);
+ g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+ o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+
+/* Level generation: random deal, kept only if the solver can finish it */
+const run=s=>{let n=0;while(n<s.length&&s[s.length-1-n]===s[s.length-1])n++;return n};
+const full=s=>s.length===4&&run(s)===4;
+function solve(start){
+ const seen=new Set();let nodes=0;
+ function dfs(s,d){
+  if(s.every(t=>!t||full(t)))return d;
+  if(++nodes>30000)return-1;
+  const key=[...s].sort().join("|");if(seen.has(key))return-1;seen.add(key);
+  const mv=[];
+  s.forEach((a,i)=>{if(!a||full(a))return;let usedEmpty=false;const r=run(a);
+   s.forEach((b,j)=>{if(i===j||b.length>3)return;
+    if(!b){if(usedEmpty||r===a.length)return;usedEmpty=true}else if(b.at(-1)!==a.at(-1))return;
+    const k=Math.min(r,4-b.length);mv.push([i,j,k,(b?4:0)+b.length+(k===r?2:0)])})});
+  for(const[i,j,k]of mv.sort((a,b)=>b[3]-a[3])){
+   const n=s.slice();n[j]+=n[i].slice(-k);n[i]=n[i].slice(0,-k);
+   const res=dfs(n,d+1);if(res>=0)return res;
+  }
+  return-1;
+ }
+ return dfs(start,0);
+}
+function generate(lv){
+ let seed=lv*9973+7;const rnd=()=>(seed=(seed*48271)%2147483647)/2147483647;
+ const n=Math.min(12,4+Math.floor((lv-1)/6));
+ for(let tries=0;;tries++){
+  const bag=[];for(let c=0;c<n;c++)bag.push(c,c,c,c);
+  for(let i=bag.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
+  const t=Array.from({length:n},(_,i)=>bag.slice(i*4,i*4+4).map(c=>String.fromCharCode(97+c)).join(""));
+  if(t.some(full))continue;
+  t.push("","");if(tries>12)t.push("");
+  const len=solve(t);
+  if(len>=0)return{t,len};
+ }
+}
+
+/* Liquid engine: tube outlines are polygons, the surface stays level while the glass tilts */
+const mk=s=>({s,hid:0,lift:0,sel:0,tilt:0,tv:0,wave:0,cork:full(s)?1:0});
+function Scene(cv){
+ const S={cv,tubes:[],parts:[],pour:null,W:0,H:0,w:40,h:150,rows:1};
+ S.layout=()=>{
+  const r=cv.parentNode.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1),n=S.tubes.length;
+  if(!r.width)return;
+  S.W=r.width;S.H=r.height;cv.width=r.width*dpr;cv.height=r.height*dpr;cv.style.height=r.height+"px";
+  S.g=cv.getContext("2d");S.g.setTransform(dpr,0,0,dpr,0,0);
+  S.rows=n>14?3:n>6?2:1;const per=Math.ceil(n/S.rows),rh=S.H/S.rows;
+  S.w=Math.min(46,S.W/per*.68);S.h=Math.max(70,Math.min(S.w*3.7,rh-66));
+  S.tubes.forEach((t,i)=>{const row=Math.floor(i/per),count=Math.min(per,n-row*per);
+   t.x=S.W/2+(i%per-(count-1)/2)*(S.W/per);t.y=row*rh+(rh-S.h)/2+14});
+ };
+ const poly=(x,y,a)=>{
+  const w=S.w/2,h=S.h,pts=[[-w,0]];
+  for(let i=0;i<=10;i++){const q=Math.PI*(1-i/10);pts.push([Math.cos(q)*w,h-w+Math.sin(q)*w])}
+  pts.push([w,0]);const c=Math.cos(a),s=Math.sin(a);
+  return pts.map(([px,py])=>[x+px*c-py*s,y+px*s+py*c]);
+ };
+ const areaBelow=(p,y)=>{
+  const o=[];
+  p.forEach((a,i)=>{const b=p[(i+1)%p.length];if(a[1]>=y)o.push(a);
+   if((a[1]>=y)!==(b[1]>=y))o.push([a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]),y])});
+  let s=0;o.forEach((a,i)=>{const b=o[(i+1)%o.length];s+=a[0]*b[1]-b[0]*a[1]});
+  return Math.abs(s)/2;
+ };
+ const level=(p,area)=>{
+  let lo=Math.min(...p.map(q=>q[1])),hi=Math.max(...p.map(q=>q[1]));
+  for(let i=0;i<18;i++){const m=(lo+hi)/2;areaBelow(p,m)>area?lo=m:hi=m}
+  return lo;
+ };
+ const unit=()=>areaBelow(poly(0,0,0),-1)*.22;
+ /* tilt angle at which the liquid just reaches the lip */
+ const spill=(vol,d)=>{
+  let lo=0,hi=2.1;
+  for(let i=0;i<16;i++){const a=(lo+hi)/2,p=poly(-Math.cos(a)*d*S.w/2,-Math.sin(a)*S.w/2,d*a);areaBelow(p,0)>vol?lo=a:hi=a}
+  return lo;
+ };
+ const path=(g,p)=>{g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath()};
+ const splash=(x,y,c,n,v)=>{for(let i=0;i<n;i++)S.parts.push({x,y,c,vx:(Math.random()-.5)*v,vy:-Math.random()*v,l:.6})};
+ S.startPour=(i,j,k,end)=>{
+  const a=S.tubes[i],b=S.tubes[j];
+  const d=Math.abs(b.x-a.x)>2?(b.x>a.x?1:-1):(b.x<S.W/2?-1:1);
+  S.pour={i,j,k,d,end,t:0,p:0,c:a.s.at(-1),dur:.18+.24*k,snd:0};a.sel=0;
+ };
+ function pose(t,i,now){
+  const P=S.pour,rest={x:t.x,y:t.y-t.lift,a:0};
+  if(!P||P.i!==i)return rest;
+  const b=S.tubes[P.j],lx=b.x-P.d*S.w*.12,ly=b.y-b.lift-16,vol=(t.s.length-P.p)*unit();
+  const ang=spill(vol,P.d)+.03;
+  let e=P.t<.3?P.t/.3:P.t>.3+P.dur?1-(P.t-.3-P.dur)/.3:1;
+  e=Math.max(0,Math.min(1,e));e=e*e*(3-2*e);
+  const a=ang*e,hx=t.x+P.d*S.w/2,hy=t.y-t.lift;
+  const px=hx+(lx-hx)*e,py=hy+(ly-hy)*e-Math.sin(e*Math.PI)*24;
+  return{x:px-Math.cos(a)*P.d*S.w/2,y:py-Math.sin(a)*S.w/2,a:P.d*a,lx:px,ly:py};
+ }
+ function drawTube(t,i,now,ps){
+  const g=S.g,p=poly(ps.x,ps.y,ps.a),P=S.pour,u=unit();
+  const seg=[...t.s].map((c,n)=>[c,1,n<t.hid]);
+  if(P&&P.i===i){let r=P.p;for(let n=seg.length-1;r>0;n--){const q=Math.min(r,seg[n][1]);seg[n][1]-=q;r-=q}}
+  if(P&&P.j===i)seg.push([P.c,P.p]);
+  g.save();path(g,p);g.fillStyle="#d9f4ff1c";g.fill();g.clip();
+  let total=seg.reduce((s,q)=>s+q[1],0);
+  const xs=p.map(q=>q[0]),x0=Math.min(...xs),x1=Math.max(...xs),bottom=Math.max(...p.map(q=>q[1]))+4;
+  for(let n=seg.length-1;n>=0;n--){
+   const[c,amt,hidden]=seg[n];
+   if(total>.01){
+    const y=level(p,total*u),top=n===seg.length-1;
+    const yAt=x=>y+(x-ps.x)*t.tilt+Math.sin(x*.16+now*9)*t.wave*(top?1:.35);
+    g.beginPath();g.moveTo(x0,bottom);for(let x=x0;x<=x1+3;x+=3)g.lineTo(x,yAt(x));g.lineTo(x1+3,bottom);
+    g.fillStyle=hidden?"#27323a":COL[c.charCodeAt(0)-97];g.fill();
+    g.beginPath();for(let x=x0;x<=x1+3;x+=3)g.lineTo(x,yAt(x)+1);g.strokeStyle="#fff7";g.lineWidth=top?2.5:1;g.stroke();
+    if(hidden){g.fillStyle="#fff9";g.font="900 16px Nunito,sans-serif";g.textAlign="center";g.fillText("?",ps.x,y+S.h*.15)}
+   }
+   total-=amt;
+  }
+  const sh=g.createLinearGradient(ps.x-S.w/2,0,ps.x+S.w/2,0);
+  [[0,"#0005"],[.2,"#fff4"],[.34,"#fff0"],[.75,"#0000"],[1,"#0006"]].forEach(s=>sh.addColorStop(...s));
+  g.fillStyle=sh;g.fillRect(x0,Math.min(...p.map(q=>q[1])),x1-x0,bottom);g.restore();
+  g.save();g.translate(ps.x,ps.y);g.rotate(ps.a);const w=S.w/2;
+  g.beginPath();g.moveTo(-w,0);g.lineTo(-w,S.h-w);g.arc(0,S.h-w,w,Math.PI,0,true);g.lineTo(w,0);
+  g.strokeStyle=t.sel?"#ffe08a":"#d8f3ffcc";g.lineWidth=t.sel?3.5:2.5;g.stroke();
+  g.lineWidth=5;g.lineCap="round";g.beginPath();g.moveTo(-w-2,0);g.lineTo(w+2,0);g.globalAlpha=.75;g.stroke();g.globalAlpha=1;
+  if(t.cork){const y=-14-(1-t.cork)*40;g.fillStyle="#b8864f";g.fillRect(-w+3,y,2*w-6,22);g.fillStyle="#7d5228";
+   for(let k=0;k<7;k++)g.fillRect(-w+6+(k*13)%(2*w-14),y+3+(k*7)%15,3,2)}
+  g.restore();
+ }
+ S.frame=(now,dt)=>{
+  const g=S.g;if(!g||!cv.offsetParent)return;
+  g.clearRect(0,0,S.W,S.H);
+  [...new Set(S.tubes.map(t=>t.y))].forEach(y=>{const sy=y+S.h+4,gr=g.createLinearGradient(0,sy,0,sy+18);
+   gr.addColorStop(0,"#a66d3f");gr.addColorStop(.35,"#6e4023");gr.addColorStop(1,"#2d170a");
+   g.fillStyle=gr;g.fillRect(0,sy,S.W,18);g.fillStyle="#0003";
+   for(let k=0;k<12;k++)g.fillRect((k*97)%S.W,sy+3+k%4*3,40,1)});
+  const P=S.pour;
+  if(P){P.t+=dt;const q=Math.max(0,Math.min(1,(P.t-.3)/P.dur));P.p=q*P.k;
+   const b=S.tubes[P.j];
+   if(q>0&&q<1){b.wave=3.5;S.tubes[P.i].wave=1.5;if(now>P.snd){P.snd=now+.08;const f=260+(b.s.length+P.p)*110;tone(f*(.9+Math.random()*.3),.09,f*1.5)}}}
+  let moving;
+  S.tubes.forEach((t,i)=>{
+   t.lift+=((t.sel?22:0)-t.lift)*Math.min(1,dt*14);
+   t.tv+=(-120*t.tilt-6*t.tv)*dt;t.tilt+=t.tv*dt;t.wave*=Math.pow(.08,dt);
+   if(full(t.s)&&t.cork<1)t.cork=Math.min(1,t.cork+dt*4);
+   const ps=pose(t,i,now);
+   if(P&&P.i===i)moving=[t,i,ps];else drawTube(t,i,now,ps);
+  });
+  if(moving){
+   const[t,i,ps]=moving,b=S.tubes[P.j];drawTube(t,i,now,ps);
+   if(P.p>0&&P.p<P.k){
+    const u=unit(),endY=level(poly(b.x,b.y-b.lift,0),(b.s.length+P.p)*u),x=b.x+P.d*2;
+    g.beginPath();g.moveTo(ps.lx,ps.ly);g.quadraticCurveTo(x,ps.ly,x+Math.sin(now*30),ps.ly+24);g.lineTo(x,endY);
+    g.strokeStyle=COL[P.c.charCodeAt(0)-97];g.lineWidth=Math.max(3,S.w*.14);g.lineCap="round";g.stroke();
+    g.strokeStyle="#fff6";g.lineWidth=1.5;g.stroke();
+    if(Math.random()<.6)splash(x,endY,g.strokeStyle=COL[P.c.charCodeAt(0)-97],1,90);
+   }
+   if(P.t>P.dur+.6){
+    S.pour=null;const moved=t.s.slice(-P.k);t.s=t.s.slice(0,-P.k);b.s+=moved;t.hid=Math.max(0,Math.min(t.hid,t.s.length-1));
+    b.tv+=P.d*1.6;b.wave=4;
+    if(full(b.s)){b.hid=0;splash(b.x,b.y,"#ffe08a",24,260);tone(520,.12,1040);tone(780,.3,1560,"triangle",.05)}
+    P.end();
+   }
+  }
+  S.parts=S.parts.filter(q=>(q.l-=dt)>0);
+  S.parts.forEach(q=>{q.vy+=600*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;g.fillStyle=q.c;g.beginPath();g.arc(q.x,q.y,2.2,0,7);g.fill()});
+ };
+ return S;
+}
+
+/* Game */
+const B=Scene($("board")),D=Scene($("demo"));
+let lv=1,sel=-1,moves=0,limit=0,hist=[],undos=5,extra=false,over=false;
+function show(id){
+ document.querySelectorAll(".screen").forEach(e=>e.classList.toggle("on",e.id===id));
+ $("playBtn").textContent="Play level "+unlocked;$("soundBtn").textContent="Sound "+(sound?"on":"off");
+ if(id==="menu")D.layout();
+}
+const starHTML=n=>[0,1,2].map(i=>`<i class="${i<n?"f":""}"></i>`).join("");
+function hud(){
+ $("label").textContent="Level "+lv;$("movesL").textContent="Moves left "+(limit-moves);
+ $("undo").textContent="Undo "+undos;$("undo").disabled=!undos||!hist.length;$("extra").disabled=extra;
+}
+function start(n){
+ lv=n;const L=generate(n);
+ B.tubes=L.t.map(mk);B.pour=null;B.parts=[];
+ if(n>=8&&n%3!==1)B.tubes.forEach(t=>t.hid=Math.max(0,t.s.length-(n>40?1:2)));
+ limit=Math.ceil(L.len*(n<11?1.5:n<41?1.3:1.15))+(B.tubes.some(t=>t.hid)?3:0);
+ sel=-1;moves=0;hist=[];undos=5;extra=false;over=false;
+ $("over").classList.remove("on");show("game");B.layout();hud();
+}
+function finish(win){
+ over=true;let s=0;
+ if(win){
+  const spare=(limit-moves)/limit;s=spare>=.2?3:spare>=.08?2:1;if(extra)s=Math.min(s,2);
+  stars[lv]=Math.max(s,stars[lv]||0);done.add(lv);if(lv===unlocked&&unlocked<TOTAL)unlocked++;store();
+  [523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.25),i*110));
+ }else tone(220,.5,90,"sawtooth",.05);
+ const card=lv,b=$("oMain");
+ setTimeout(()=>{
+  if(card!==lv||!over)return;
+  $("oTitle").textContent=win?"Level cleared":"Brew spoiled";
+  $("oStars").innerHTML=starHTML(s);
+  $("oText").textContent=win?`Solved in ${moves} of ${limit} moves.`:moves>=limit?"You ran out of moves.":"No pours are left.";
+  b.textContent=win?"Next level":"Try again";
+  b.onclick=()=>win?onLevelCompleteHook(lv,()=>start(lv%TOTAL+1)):start(lv);
+  $("over").classList.add("on");
+ },500);
+}
+const can=(a,b)=>a!==b&&a.s&&!full(a.s)&&b.s.length<4&&(!b.s||b.s.at(-1)===a.s.at(-1));
+function check(){
+ if(B.tubes.every(t=>!t.s||full(t.s)))return finish(true);
+ if(moves>=limit||!B.tubes.some(a=>B.tubes.some(b=>can(a,b))))finish(false);
+}
+$("board").onpointerdown=e=>{
+ if(B.pour||over)return;
+ const r=e.target.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ const i=B.tubes.findIndex(t=>Math.abs(x-t.x)<B.w*.75&&y>t.y-40&&y<t.y+B.h+16);
+ if(i<0)return;
+ const t=B.tubes[i],a=B.tubes[sel];
+ if(a&&can(a,t)){
+  let k=0;while(k<run(a.s)&&a.s.length-k>a.hid)k++;
+  k=Math.min(k,4-t.s.length);
+  hist.push(B.tubes.map(q=>[q.s,q.hid]));sel=-1;moves++;
+  B.startPour(B.tubes.indexOf(a),i,k,()=>{hud();check()});hud();return;
+ }
+ if(a){a.sel=0;a.tv+=1}
+ if(sel!==i&&t.s&&!full(t.s)){sel=i;t.sel=1;t.tv-=1.4;t.wave=3;tone(500,.07,700)}
+ else{sel=-1;tone(240,.07,180)}
+};
+$("undo").onclick=()=>{
+ if(B.pour||over||!undos||!hist.length)return;
+ const h=hist.pop();undos--;sel=-1;
+ B.tubes.forEach((t,i)=>{t.sel=0;const q=h[i]||["",0];t.s=q[0];t.hid=q[1];t.cork=full(t.s)?1:0;t.tv+=1});hud();
+};
+$("extra").onclick=()=>{if(B.pour||over||extra)return;extra=true;B.tubes.push(mk(""));B.layout();hud();check()};
+$("restart").onclick=()=>{if(!B.pour)start(lv)};
+function levels(){
+ const G=$("grid");G.innerHTML="";
+ $("total").textContent="Stars "+Object.values(stars).reduce((a,b)=>a+b,0)+" of "+TOTAL*3;
+ for(let i=1;i<=TOTAL;i++){
+  if(i%20===1)G.insertAdjacentHTML("beforeend",`<h3>Shelf ${(i+19)/20}</h3>`);
+  const b=document.createElement("button");b.innerHTML=i+`<span class="stars">${starHTML(stars[i]||0)}</span>`;
+  b.disabled=i>unlocked;b.onclick=()=>start(i);G.appendChild(b);
+ }
+ $("over").classList.remove("on");show("levels");
+}
+$("playBtn").onclick=()=>start(unlocked);
+$("levelsBtn").onclick=$("oAlt").onclick=levels;
+$("soundBtn").onclick=()=>{sound=!sound;store();show("menu")};
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{over=true;show(b.dataset.go)});
+
+D.tubes=["aabb","bbaa","cc",""].map(mk);
+const script=[[0,3,2],[1,0,2],[1,3,2]];let step=0,wait=1;
+addEventListener("resize",()=>{B.layout();D.layout()});
+let last=0;
+(function loop(ms){
+ const now=ms/1000,dt=Math.min(.04,now-last);last=now;
+ if($("menu").classList.contains("on")&&!D.pour&&(wait-=dt)<0){
+  if(step<script.length){const m=script[step++],s=sound;D.startPour(...m,()=>wait=.7);sound=s}
+  else{step=0;D.tubes=["aabb","bbaa","cc",""].map(mk);D.layout();wait=1.2}
+ }
+ const s=sound;if(!$("game").classList.contains("on"))sound=false;
+ B.frame(now,dt);D.frame(now,dt);sound=s;
+ requestAnimationFrame(loop);
+})(0);
+show("menu");
+</script>
+</body>
+</html>
