@@ -1063,7 +1063,7 @@ const stamp=t=>FV().arrayUnion(new Date().toISOString().slice(0,10)+' '+t);
 const moves=()=>Object.values(acts).filter(a=>a.pid).sort((a,b)=>a.at-b.at);
 const at=pid=>{const v=moves().filter(v=>v.pid==pid).pop();return v?v.to:CL.findIndex(c=>c.cid==W.players[pid].home)};
 const fee=pid=>seeded('v'+pid,()=>{G=W;return Math.round(val(W.players[pid])*1.2)});
-const budget=c=>moves().reduce((s,v)=>s+(v.from==c?v.fee:0)-(v.to==c?v.fee:0),W.clubs[CL[c].cid].budget+(clubs[c]?.bank||0));
+const budget=c=>moves().reduce((s,v)=>s+(v.from==c?v.fee:0)-(v.to==c?v.fee:0),W.clubs[CL[c].cid].budget+(clubs[c]?.bank||0)-squadBill(c));
 const isOpen=()=>WIN.some(([a,b])=>Date.now()>=a&&Date.now()<b);
 const winText=()=>{const now=Date.now(),w=WIN.find(w=>now<w[1])||[SE,SE+3*D];return now>=w[0]?'Transfer window open until '+day(w[1]-1):'Window closed. Opens '+day(w[0])}
 const boss=c=>Object.keys(clubs[c]?.sh||{}).find(u=>clubs[c].sh[u]>50)||clubs[c]?.mgr;
@@ -1133,14 +1133,14 @@ function trade(c,n){n=Math.floor(n);if(!n)return toast('Enter how many shares');
  const each=sharePrice(c);
  tx(async t=>{const a=ref('u_players',me),b=ref('u_clubs',c),A=(await t.get(a)).data(),B=(await t.get(b)).data()||{},sh=B.sh||{},have=Math.round((sh[me]||0)*1000),cost=each*n,sold=Object.values(sh).reduce((x,y)=>x+Math.round(y*1000),0);
  need(sold+n<=SHARES,'Not enough shares left');need(have+n>=0,'You don’t own that many');need(A.cash>=cost,'Not enough money');
- t.update(a,{cash:A.cash-cost,hist:stamp((n>0?'Bought ':'Sold ')+Math.abs(n)+' shares of '+CL[c].n)});t.set(b,{sh:{...sh,[me]:(have+n)/1000}},{merge:true})}).then(()=>view())}
+ t.update(a,{cash:A.cash-cost,hist:stamp((n>0?'Bought ':'Sold ')+Math.abs(n)+' shares of '+CL[c].n)});t.set(b,{sh:{...sh,[me]:(have+n)/1000},...(Date.now()>(SS+SE)/2&&!clubs[c]?.['mid'+S]?{['mid'+S]:{...sh}}:{})},{merge:true})}).then(()=>view())}
 function manage(c){if(clubs[c]?.mgr!=me)return doManage(c);
  modal(`<h2>Resign from ${esc(CL[c].n)}</h2><p class=mut>Choose the reason for your resignation letter.</p><select id=rsn><option>I wish to pursue a new challenge.</option><option>I am stepping down for personal reasons.</option><option>I believe the club would benefit from new leadership.</option></select><button class="btn p wide" onclick="luResign(${c})">Submit resignation</button><button class="btn wide" onclick="closeM()">Stay at the club</button>`)}
 async function resign(c){const why=$('rsn').value,b=bossOf(c);closeM();await payroll();await doManage(c);
  if(b&&b!=me&&clubs[c]?.mgr!=me)post(b,{kind:'text',club:c,text:'Dear Chairman, I hereby resign as manager of '+CL[c].n+', effective immediately. '+why+' Thank you for the opportunity. Kind regards, '+(players[me]?.name||'Manager')})}
 function doManage(c){return tx(async t=>{const b=ref('u_clubs',c),B=(await t.get(b)).data()||{};
  const log=x=>t.set(ref('u_players',me),{hist:stamp(x+CL[c].n)},{merge:true});if(B.mgr==me){log('Resigned as manager of ');return t.set(b,{mgr:null,since:null},{merge:true})}need(!CL.some(x=>clubs[x.id]?.mgr==me),'Resign your current job first');need(!B.mgr,'Job taken');
- need(!Object.values(B.sh||{}).some(v=>v>50)||B.sh[me]>50,'This club has a chairman. Message them for the job.');log('Appointed manager of ');t.set(b,{mgr:me,wage:8000,since:today_()},{merge:true})})}
+ need(!Object.values(B.sh||{}).some(v=>v>50)||B.sh[me]>50,'This club has a chairman. Message them for the job.');log('Appointed manager of ');t.set(b,{mgr:me,wage:wageFor(c),since:today_()},{merge:true})})}
 function hire(c,u){if(u)note(u,'We are pleased to offer you the position of manager at '+CL[c].n+'. Please confirm whether you accept. Kind regards, the Chairman',{kind:'job',club:c}).then(()=>alert('Offer sent'))}
 const today_=()=>new Date().toISOString().slice(0,10);
 let payBusy=false;
@@ -1150,13 +1150,13 @@ function payroll(u=me){const c=CL.findIndex(x=>clubs[x.id]?.mgr==u);if(c<0||payB
  return db.runTransaction(async t=>{const a=ref('u_players',u),b=ref('u_clubs',c),A=(await t.get(a)).data(),B=(await t.get(b)).data()||{},day=B.cm==u&&B.until&&B.until<today_()?B.until:today_();if(!A||B.mgr!=u)return 0;
   const next=A.salaryPaid?new Date(Date.parse(A.salaryPaid)+D).toISOString().slice(0,10):null,since=B.since||next||day;
   let start=next&&next>since?next:since;if(!A.salaryPaid&&A.paid==day&&start==day){t.update(a,{salaryPaid:day});if(!B.since)t.set(b,{since:day},{merge:true});return 0}
-  const days=Math.round((Date.parse(day)-Date.parse(start))/D)+1;if(days<1)return 0;const amt=(B.wage||8000)*days;
+  const days=Math.round((Date.parse(day)-Date.parse(start))/D)+1;if(days<1)return 0;const amt=Math.min(B.wage||wageFor(c),Math.round(wageFor(c)*1.3))*days;
   t.update(a,{cash:A.cash+amt,salaryPaid:day,hist:stamp('Salary '+eur(amt)+' from '+CL[c].n+' ('+days+(days>1?' days':' day')+')')});if(!B.since)t.set(b,{since},{merge:true});return amt})
  .then(v=>{if(v&&u==me)toast('Salary received: '+eur(v))}).catch(e=>{if(u==me)toast('Salary not paid: '+e.message)}).finally(()=>{payBusy=false})}
 function work(){if(CL.some(x=>clubs[x.id]?.mgr==me))return payroll();tx(async t=>{const a=ref('u_players',me),A=(await t.get(a)).data(),day=new Date().toISOString().slice(0,10);need(A.paid!=day,'Already worked today');
- const r=role(me),mc=CL.find(c=>clubs[c.id]?.mgr==me),pay=mc?clubs[mc.id].wage||8000:r[0]=='C'||r[0]=='D'?5000:2000;t.update(a,{cash:A.cash+pay,paid:day,job:r=='Jobless'?'scout':A.job||null})})}
+ const r=role(me),mc=CL.find(c=>clubs[c.id]?.mgr==me),pay=mc?clubs[mc.id].wage||8000:r[0]=='C'||r[0]=='D'?5000:0;need(pay,'Jobless managers are not paid. Take a job first.');t.update(a,{cash:A.cash+pay,paid:day,job:r=='Jobless'?'scout':A.job||null})})}
 function send(to){const text=$('tx').value.trim().slice(0,300),amt=Math.floor(+$('am').value||0);if(!to||!(text||amt>0))return;
- tx(async t=>{const a=ref('u_players',me),b=ref('u_players',to),A=(await t.get(a)).data(),B=(await t.get(b)).data();need(amt>=0&&amt<=A.cash,'Not enough money');need(!amt||B,'They have not joined the game yet, so you can only message them');
+ tx(async t=>{const a=ref('u_players',me),b=ref('u_players',to),A=(await t.get(a)).data(),B=(await t.get(b)).data();need(amt>=0&&amt<=A.cash,'Not enough money');need(!amt||Date.now()-Date.parse(auth.currentUser.metadata.creationTime)>7*D,'New accounts can send money after 7 days');need(!amt||B,'They have not joined the game yet, so you can only message them');
  if(amt){t.update(a,{cash:A.cash-amt});t.update(b,{cash:B.cash+amt})}t.set(db.collection('u_msgs').doc(),{from:me,to,text,amt,at:Date.now()})})}
 function act(r,h,c,k){const i=mid(r,h)+'_'+c,m=Math.min(90,Math.floor((Date.now()-kick(r))/MIN*9)+1),x=acts[i]||{};
  let extra={};if(k=='sub'){if((x.log||[]).filter(e=>e.k=='sub').length>=5)return alert('All 5 subs used');extra={out:+$('out').value,inn:+$('inn').value}}ref('u_acts',i).set({season:S,log:firebase.firestore.FieldValue.arrayUnion({m:m+1,k,...extra,id:Date.now()})},{merge:true})}
@@ -1190,7 +1190,7 @@ let peer=null,neg=null,nsub='news';const shut={};
 const bossOf=c=>Object.keys(clubs[c]?.sh||{}).find(u=>clubs[c].sh[u]>50);
 const maxPay=c=>Math.round(CL[c].price/1e5/100)*100;
 const post=(to,o)=>note(to,o.text,o).catch(e=>toast(e.message));
-function newsPage(r){const items=Object.keys(players).flatMap(u=>(players[u].hist||[]).map(t=>({d:t.slice(0,10),u,t:t.slice(11)}))).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,30);
+function newsPage(r){const items=Object.keys(players).flatMap(u=>(players[u].hist||[]).map(t=>({d:t.slice(0,10),u,t:t.slice(11)}))).filter(x=>!/^(Salary|Dividend)/.test(x.t)).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,30);
  let last=r;while(last>=0&&Date.now()<kick(last)+10*MIN)last--;
  const top=standings('eng1')[0];
  let h=`<h2>News</h2>${tabs([['news','Headlines'],['res','Results']],nsub,'luNews')}`;if(nsub=='news')h+=headlines();
@@ -1210,7 +1210,7 @@ function matchPage(r,live,min){G=W;const fs=round(r),mine=CL.findIndex(c=>clubs[
  return h+`<div class="grid">${panel('Live pitch',pitch,'c5')}${panel('Commentary',`<div style="max-height:52vh;overflow:auto">${m.log.map(l=>`<div class="cm ${l.c||''}"><b>${l.m}'</b><span>${esc(l.t)}</span></div>`).join('')}</div>`,'c7')}</div>`}
 function homePage(r){const c=myClub(),C=c>=0?W.clubs[CL[c].cid]:null,L=C?C.lg:'eng1',tb=standings(L),at_=Math.max(0,tb.findIndex(x=>x.c.id==C?.id)-3),f=fx(L).find((_,i)=>Date.now()<when(L,i)+10*MIN)?.find(x=>x.includes(C?.id));
  const next=!C?`<p class="mut">You have no club yet.</p><button class="btn p wide" onclick="show('finance')">Find a manager job</button>`:f?`<h2>${esc(W.clubs[f[0]].name)} v ${esc(W.clubs[f[1]].name)}</h2><button class="btn p wide" onclick="show('tactics')">Team selection</button>`:'<p class="mut">No more fixtures this season.</p>';
- return`<div class="grid">${panel('Next match',next,'c5')}${panel(LG[L],`<table><tbody>${tb.slice(at_,at_+7).map(x=>`<tr class="${x.c.id==C?.id?'me':''}" onclick="show('comps')"><td>${tb.indexOf(x)+1}</td><td>${esc(x.c.name)}</td><td class="num">${x.p}</td><td class="num"><b>${x.pt}</b></td></tr>`).join('')}</tbody></table>`,'c4')}${panel('Finances',kv('Your cash',eur(players[me]?.cash||0))+kv('Net worth',eur(worth(me)))+(C?kv('Transfer budget',eur(budget(c))):'')+`<button class="btn p wide" onclick="work()">Do today’s work</button>`,'c3')}<div class="c12">${newsPage(r)}</div></div>`}
+ return`<div class="grid">${panel('Next match',next,'c5')}${panel(LG[L],`<table><tbody>${tb.slice(at_,at_+7).map(x=>`<tr class="${x.c.id==C?.id?'me':''}" onclick="show('comps')"><td>${tb.indexOf(x)+1}</td><td>${esc(x.c.name)}</td><td class="num">${x.p}</td><td class="num"><b>${x.pt}</b></td></tr>`).join('')}</tbody></table>`,'c4')}${panel('Finances',kv('Your cash',eur(players[me]?.cash||0))+kv('Net worth',eur(worth(me)))+(C?kv('Transfer budget',eur(budget(c))):'')+`<button class="btn p wide" onclick="work()">Do today’s work</button><button class="btn wide" onclick="luFin()">Finances</button><button class="btn wide" onclick="luBoard()">Board room</button>`,'c3')}<div class="c12">${newsPage(r)}</div></div>`}
 let cview=null,pview=null,clg='eng1',myT=null,myTc=null;
 const unplace=()=>moves().forEach(v=>{const p=W.players[v.pid];if(p)p.club=p.home});
 const place=()=>moves().forEach(v=>{const p=W.players[v.pid];if(p)p.club=CL[v.to].cid});
@@ -1259,7 +1259,7 @@ function ask(){const v=Math.floor(+$('ask').value);if(!(v>0))return toast('Enter
  if(v<=maxPay(neg.c))return signAI(v);
  if(--neg.left<1){shut[neg.c]=new Date().getUTCDate();neg=null;toast('The board ended the talks')}else{neg.offer=Math.round((neg.offer+maxPay(neg.c))/2);toast('Too high. The board improved its offer.')}view()}
 function sign(c,wage,from){return db.runTransaction(async t=>{const b=ref('u_clubs',c),B=(await t.get(b)).data()||{};need(!CL.some(x=>clubs[x.id]?.mgr==me),'Resign your current job first');need(from?B.sh?.[from]>50:!B.mgr,'This offer is no longer valid');
- t.set(b,{mgr:me,wage,since:today_()},{merge:true});t.set(ref('u_players',me),{hist:stamp('Signed as manager of '+CL[c].n)},{merge:true})})}
+ t.set(b,{mgr:me,wage:wageFor(c),since:today_()},{merge:true});t.set(ref('u_players',me),{hist:stamp('Signed as manager of '+CL[c].n)},{merge:true})})}
 const signAI=w=>sign(neg.c,w).then(()=>{neg=null;toast('Contract signed');view()}).catch(e=>toast(e.message));
 function reply(id,k){const m=msgs.find(x=>x.id==id),o={re:id,club:m.club};
  if(k=='no')return post(m.from,{...o,kind:'text',text:'Thank you for your interest. After careful consideration, we will not be proceeding. Kind regards.'});
@@ -1276,10 +1276,10 @@ let boardBusy=0,cupsDone=0;
 /* the board: 90-day contracts, league objective, renewals, pay rises and sackings */
 function boardCheck(){const c=managed();if(c<0||boardBusy)return;const B=clubs[c],L=lgOf(c),td=today_(),over=lgDone(L),wage=B.wage||8000,n=CL[c].n;let up,msg;
  const sack=why=>{up={mgr:null,since:null,until:null,cm:null};msg=why+' The board of '+n+' has terminated your contract.'};
- if(B.cm!=me||!B.until){const peers=Object.values(W.clubs).filter(x=>x.lg==L).sort((a,b)=>b.rep-a.rep),goal=cl(peers.findIndex(x=>x.id==CL[c].cid)+3,1,peers.length-3);up={cm:me,goal,until:plusDays(td,90),reviewed:over?S:null};msg='Welcome to '+n+'. Your contract runs until '+day(Date.parse(up.until))+'. Objective: finish '+ord(goal)+' or higher.'}
+ if(B.cm!=me||!B.until){const peers=Object.values(W.clubs).filter(x=>x.lg==L).sort((a,b)=>b.rep-a.rep),k=peers.findIndex(x=>x.id==CL[c].cid),goal=cl(k<2?2:k<6?k+2:k+3,1,peers.length-3);up={cm:me,goal,until:plusDays(td,90),reviewed:over?S:null};msg='Welcome to '+n+'. Your contract runs until '+day(Date.parse(up.until))+'. Objective: finish '+ord(goal)+' or higher.'}
  else{const pos=clubPos(c)+1,exp=td>B.until,end=over&&B.reviewed!=S;
   if(!over&&lastPlayed(L)>=9&&pos>B.goal+6)sack('We are '+ord(pos)+', far below our objective.');
-  else if(end||exp){if(pos<=B.goal){up={until:plusDays(exp?td:B.until,60),wage:Math.round(wage*1.15),reviewed:S};msg='Objective met with a '+ord(pos)+' place finish. We have extended your contract to '+day(Date.parse(up.until))+' and raised your salary to '+eur(up.wage)+' a day.'}
+  else if(end||exp){if(pos<=B.goal){up={until:plusDays(exp?td:B.until,60),wage:exp?Math.min(Math.round(wage*1.1),Math.round(wageFor(c)*1.3)):wage,reviewed:S};msg='Objective met with a '+ord(pos)+' place finish. We have extended your contract to '+day(Date.parse(up.until))+' with a salary of '+eur(up.wage)+' a day.'}
    else if(exp||pos>B.goal+3)sack('You finished '+ord(pos)+' and missed the objective.');
    else{up={reviewed:S};msg='You finished '+ord(pos)+', just short of the objective. You keep your job, but we expect better.'}}}
  if(!up)return;boardBusy=1;
@@ -1292,8 +1292,14 @@ function alerts(){if(window.adOn||$('md').classList.contains('on')||$('cup'))ret
  if(k){localStorage.setItem('lks_cup_'+me+k,1);const c=P.cups[k],d=document.createElement('div');d.id='cup';d.innerHTML=[...Array(18)].map((_,i)=>`<i style="left:${i*5.6}%;animation-delay:${i%6*.35}s">${['🎉','✨','🎊'][i%3]}</i>`).join('')+`<b>🏆</b><h2>Champions!</h2><p>${esc(c.club)} won the ${esc(c.n)}</p><button class="btn p">Lift the trophy</button>`;d.querySelector('button').onclick=()=>d.remove();document.body.appendChild(d);return}
  const b=P.board,bk='lks_board_'+me;if(b&&+localStorage.getItem(bk)!=b.at){localStorage.setItem(bk,b.at);modal(`<h2>Message from the board</h2><p>${esc(b.text)}</p><button class="btn p wide" onclick="closeM()">OK</button>`)}}
 const cabinet=o=>`<div class=uc><b>Trophy room</b><div class=cabinet>${Object.values(o||{}).map(c=>`<div><i>🏆</i><b>${esc(c.n)}</b><small>${esc(c.club)} · ${esc(c.s)}</small></div>`).join('')||'<p class=mut>No trophies yet.</p>'}</div></div>`;
+const wageFor=c=>Math.round(cl(CL[c].price/5e4,2000,12000)/100)*100,squadBill=c=>Math.round(Math.min(W.clubs[CL[c].cid].budget*.3,CL[c].price*.06)),upkeep=c=>Math.round(CL[c].price*.02);
+function sheet(h){document.getElementById('lksheet')?.remove();const d=document.createElement('div');d.id='lksheet';d.innerHTML=`<div class=pn><div class=bd>${h}<button class="btn wide" onclick="this.closest('#lksheet').remove()">Back</button></div></div>`;document.body.appendChild(d)}
+function luFin(){const c=myClub();if(c<0)return toast('Take a job or buy a club first');const B=clubs[c]||{};sheet(`<h2>${CL[c].n} finances</h2><h3>Money</h3>${kv('Starting budget',eur(W.clubs[CL[c].cid].budget))}${kv('Money carried over',eur(B.bank||0))}${kv('Transfer budget left',eur(budget(c)))}<h3>Expenses this season</h3>${kv('Player wages',eur(squadBill(c)))}${kv('Manager salary per day',eur(B.wage||wageFor(c)))}${kv('Stadium and training upkeep',eur(upkeep(c)))}`)}
+function luBoard(){const c=managed();if(c<0)return toast('Take a manager job first');const B=clubs[c],pos=clubPos(c)+1,x=standings(lgOf(c))[pos-1],g=B.goal||10,ppg=g<=4?1.9:g<=10?1.5:1.1,o=(t,now,ok)=>kv((ok?'✅ ':'⚠️ ')+t,now);
+sheet(`<h2>Board room</h2>${o('Finish '+ord(g)+' or higher',ord(pos),pos<=g)}${o('Average '+ppg+' points a game',x.p?(x.pt/x.p).toFixed(2):'No games yet',x.p&&x.pt/x.p>=ppg)}${o('Win '+(g<=4?'half':'a third')+' of matches',x.w+' of '+x.p,x.p&&x.w/x.p>=(g<=4?.5:.33))}${o('Stay within budget',eur(budget(c)),budget(c)>=0)}<button class="btn p wide" onclick="luReq('funds')">Ask for transfer funds</button><button class="btn p wide" onclick="luReq('pay')">Ask for a pay rise</button>`)}
+function luReq(k){const c=managed(),B=clubs[c],x=standings(lgOf(c))[clubPos(c)];if(k=='pay')return toast('Pay is reviewed only at contract renewal');if(B.asked==S)return toast('You have already asked this season');if(x.p<5||clubPos(c)+1>B.goal)return toast('Board says no: meet the league objective over 5+ games first');ref('u_clubs',c).set({asked:S,bank:(B.bank||0)+Math.round(CL[c].price*.02)},{merge:true}).then(()=>{toast('The board released extra funds');document.getElementById('lksheet')?.remove()}).catch(()=>toast('Request could not be saved'))}
 function boardPanel(){const B=clubs[managed()];return B?.until&&B.cm==me?`<div class=uc><b>The board</b>${kv('Objective','Finish '+ord(B.goal)+' or higher')}${kv('Contract until',day(Date.parse(B.until)))}${kv('Salary per day',eur(B.wage||8000))}</div>`:''}
-function headlines(){const m=myClub();return[...new Set(['eng1','esp1',...(m>=0?[lgOf(m)]:[])])].filter(L=>lastPlayed(L)>=0).map(L=>`<div class=story><span>${lgDone(L)?'🏆':'⚽'}</span><div><b>${esc(standings(L)[0].c.name)} ${lgDone(L)?'are champions of':'lead'} the ${esc(LG[L])}</b></div></div>`).join('')}
+function headlines(){const m=myClub();return[...new Set([...(m>=0?[lgOf(m)]:[]),...Object.keys(CTRY).map(k=>k+'1')])].filter(L=>lastPlayed(L)>=0).map(L=>`<div class=story><span>${lgDone(L)?'🏆':'⚽'}</span><div><b>${esc(standings(L)[0].c.name)} ${lgDone(L)?'are champions of':'lead'} the ${esc(LG[L])}</b></div></div>`).join('')}
 function chatPage(){const all=msgs.filter(m=>m.from==me||m.to==me).sort((a,b)=>a.at-b.at),other=m=>m.from==me?m.to:m.from;
  const th=all.filter(m=>other(m)==peer),open=m=>m.to==me&&!msgs.some(x=>x.re==m.id),btn=(m,k,t)=>`<button class="btn s" onclick="luReply('${m.id}','${k}')">${t}</button>`;
  const offers=all.filter(m=>open(m)&&(m.kind=='bid'||m.kind=='cbid'));
@@ -1304,10 +1310,10 @@ const paying={},ready={};
 function payout(){if(!ready.clubs||!ready.acts||!ready.players||Date.now()<kick(37)+10*MIN)return;[...new Set(['eng1',...Object.keys(clubs).filter(c=>CL[c]&&clubs[c].sh).map(c=>lgOf(c))])].forEach(L=>Date.now()>=when(L,fx(L).length-1)+10*MIN&&standings(L).forEach((x,i)=>{const c=CL.findIndex(k=>k.cid==x.c.id);if((L!='eng1'&&!clubs[c]?.sh)||clubs[c]?.paid==S||paying[c])return;paying[c]=1;
  const line=priceLine(c),idx0=startIdx(c),idx=line[line.length-1]*SHARES/CL[c].price;
  db.runTransaction(async t=>{const b=ref('u_clubs',c),B=(await t.get(b)).data()||{};if(B.paid==S)return;
-  const dps=divPerShare(c,i),list=Object.entries(B.sh||{}).map(([u,v])=>[u,Math.round(v*1000)]).filter(([,n])=>n>0),docs=[];
+  const dps=Math.min(divPerShare(c,i),Math.round(CL[c].price*.015/SHARES)),list=Object.entries(B.sh||{}).map(([u,v])=>[u,Math.round((B['mid'+S]?Math.min(v,B['mid'+S][u]||0):v)*1000)]).filter(([,n])=>n>0),docs=[];
   for(const[u]of list)docs.push((await t.get(ref('u_players',u))).data());
   let out=0;list.forEach(([u,n],k)=>{const P_=docs[k];if(!P_)return;const amt=n*dps;out+=amt;t.update(ref('u_players',u),{cash:P_.cash+amt,hist:stamp('Dividend '+eur(amt)+' from '+CL[c].n+' ('+n+' shares)')})});
-  t.set(b,{paid:S,bank:(B.bank||0)+prize(c,i)-out,idx0,idx},{merge:true})}).catch(()=>{}).finally(()=>{paying[c]=0})}))}
+  t.set(b,{paid:S,bank:Math.min(Math.max(0,Math.round((B.bank||0)*.5)+prize(c,i)-out-upkeep(c)),Math.round(CL[c].price*.25)),idx0,idx},{merge:true})}).catch(()=>{}).finally(()=>{paying[c]=0})}))}
 let started=false;
 const checkName=n=>{if(!/^[^\/"\\]{3,20}$/.test(n))throw Error('Name must be 3-20 characters, without / \\ or quotes')};
 function claim(u,name){const b=db.batch();b.set(db.doc('names/'+name.toLowerCase()),{uid:u.uid});b.set(db.doc('users/'+u.uid),{name,email:u.email,status:'safe',paid:0});return b.commit()}
@@ -1325,7 +1331,7 @@ auth.onAuthStateChanged(async u=>{if(me&&me!==u?.uid){msgs=[];peer=null;location
  watch(db.collection('profiles'),s=>profiles=map(s));watch(db.collection('u_players'),s=>{players=map(s);ready.players=1});watch(db.collection('u_clubs'),s=>{clubs=map(s);ready.clubs=1});watch(db.collection('u_acts').where('season','==',S),s=>{acts=map(s);Object.values(acts).forEach(a=>a.src&&scout(a.src));for(const k in done)delete done[k];ready.acts=1});
  const inbox={};['to','from'].forEach(k=>watch(db.collection('u_msgs').where(k,'==',me),s=>{Object.assign(inbox,map(s));msgs=Object.entries(inbox).map(([id,d])=>({id,...d}))}));
  setInterval(()=>{if(ready.clubs&&ready.players){payAll();if(ready.acts){boardCheck();awardCups()}alerts();moneyAlert()}payout();syncTac();const now=Date.now();for(let r=0;r<38;r++)if(now>=kick(r)&&now<kick(r)+10*MIN)round(r).forEach(([h,b])=>[h,b].forEach(c=>{const i=mid(r,h)+'_'+c;if(clubs[c]?.mgr==me&&acts[i]?.in==null)ref('u_acts',i).set({season:S,by:me,in:Math.floor((now-kick(r))/MIN*9)+1},{merge:true})}));view()},3000)});}
-Object.assign(window,{luType,luOffer,luClubView:c=>{cview=c??null;view();$('main').scrollTop=0},luOpenClub:c=>{cview=c;show('finance')},luPlayer:id=>{pview=id??null;view();$('main').scrollTop=0},luSquad:c=>{const x=W.clubs[CL[c].cid];slg=x.lg;sclub=x.id;pview=null;show('market')},luTrade:(c,d)=>{const q=Math.floor(+$('qty').value);if(!(q>0))return toast('Enter how many shares');document.activeElement.blur();trade(c,d*q)},luNews:v=>{nsub=v;view()},luApply:apply,luAsk:ask,luSignAI:signAI,luStop:()=>{neg=null;view()},luReply:reply,luPeer:u=>{['tx','am','cw'].forEach(i=>{if($(i))$(i).value=''});peer=u||null;view()},luSend:()=>{send(peer);$('tx').value=$('am').value='';document.activeElement.blur()},luSet:(k,v)=>{if(k=='lg'){lg=v;md=null}else md=+v;document.activeElement.blur();view()},luSub:v=>{lsub=v;view()},luLook:k=>{const old=players[me]?.look;players[me]={...players[me],look:k};render();ref('u_players',me).set({look:k},{merge:true}).catch(e=>{players[me]={...players[me],look:old};render();toast('Picture not saved: '+e.message)})},buy,accept,luClub:v=>{sclub=v;document.activeElement.blur();view()},luLg:v=>{slg=v;document.activeElement.blur();view()},luSee:u=>{viewId=u;tab=cur='manager';render()},luChat:u=>{['tx','am','cw'].forEach(i=>{if($(i))$(i).value=''});peer=u;show('chat')},trade,manage,luResign:resign,hire,work,send,act,luTab:x=>{tab=x;view()},luMode:v=>{su=v;form(authUI())},luAuth:async k=>{const l=$('lerr');try{
+Object.assign(window,{luFin,luBoard,luReq,luType,luOffer,luClubView:c=>{cview=c??null;view();$('main').scrollTop=0},luOpenClub:c=>{cview=c;show('finance')},luPlayer:id=>{pview=id??null;view();$('main').scrollTop=0},luSquad:c=>{const x=W.clubs[CL[c].cid];slg=x.lg;sclub=x.id;pview=null;show('market')},luTrade:(c,d)=>{const q=Math.floor(+$('qty').value);if(!(q>0))return toast('Enter how many shares');document.activeElement.blur();trade(c,d*q)},luNews:v=>{nsub=v;view()},luApply:apply,luAsk:ask,luSignAI:signAI,luStop:()=>{neg=null;view()},luReply:reply,luPeer:u=>{['tx','am','cw'].forEach(i=>{if($(i))$(i).value=''});peer=u||null;view()},luSend:()=>{send(peer);$('tx').value=$('am').value='';document.activeElement.blur()},luSet:(k,v)=>{if(k=='lg'){lg=v;md=null}else md=+v;document.activeElement.blur();view()},luSub:v=>{lsub=v;view()},luLook:k=>{const old=players[me]?.look;players[me]={...players[me],look:k};render();ref('u_players',me).set({look:k},{merge:true}).catch(e=>{players[me]={...players[me],look:old};render();toast('Picture not saved: '+e.message)})},buy,accept,luClub:v=>{sclub=v;document.activeElement.blur();view()},luLg:v=>{slg=v;document.activeElement.blur();view()},luSee:u=>{viewId=u;tab=cur='manager';render()},luChat:u=>{['tx','am','cw'].forEach(i=>{if($(i))$(i).value=''});peer=u;show('chat')},trade,manage,luResign:resign,hire,work,send,act,luTab:x=>{tab=x;view()},luMode:v=>{su=v;form(authUI())},luAuth:async k=>{const l=$('lerr');try{
  if(k==2){await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());return}
  const i=$('le'),e=i.value.trim(),w=$('lp').value;
  if(k==3){if(!e||!i.checkValidity()){$('lf').hidden=false;i.focus();l.textContent='Type your email, then tap Forgot password again.';return}await auth.sendPasswordResetEmail(e);l.textContent='If that email has an account, a reset link is on its way.'}
@@ -1354,4 +1360,52 @@ open_();
 })();
 </script>
 <style>.pcard{background:var(--pn);color:inherit;border:1px solid var(--ln);border-radius:8px;box-shadow:none}.cover{height:44px;background:var(--club)}.pcard .btn:not(.p){color:inherit;background:var(--pn2)}.stats div{background:var(--pn2)}.stats b{color:inherit}.pav{background:var(--club)}</style>
-</body></html>
+<style>:root{--bg:#0d6efd;--side:#0b1f3a;--pn:#fff;--pn2:#eef3fb;--ln:#d5deee;--tx:#14181f;--mut:#5d6779;--ac:#1479ff;--ac2:#0b4fae;--green:#0a8f3c;--amber:#b86e00;--red:#d62828}
+html,body{color-scheme:light}#main{background:linear-gradient(#0d7bff,#0752b8)}.pt h1,#lumain>h2,#lumain>.sec{color:#fff}
+.pn,.uc,.tw,.card,.pcard{border-radius:10px;border:0;box-shadow:0 3px 0 #0003;color:var(--tx)}.pn>header{justify-content:center;background:#fff}h3{color:var(--tx);font-size:14px}
+.btn{background:#ff8a00;border:0;color:#111;border-radius:8px;box-shadow:0 3px 0 #0004;font-size:15px;text-transform:uppercase}.btn.p{background:#1479ff;color:#fff}.btn.on{background:#0a9d45;color:#fff}.wide{width:100%;margin-top:8px}
+#side{color:#fff}#side button{color:#b9c6dc}#side button.on{background:#1479ff;border-color:#ff8a00;color:#fff}#top{background:#fff;border-bottom:4px solid #ff8a00}#top .cn{text-shadow:none}
+.ovr,.rat{background:#e8710a;color:#fff;font-size:15px}.rat.h{background:#0a8f3c}
+#lksheet{position:fixed;inset:0;z-index:999;background:#0752b8ee;overflow:auto;padding:16px}#lksheet .pn{max-width:560px;margin:auto}
+@media(max-width:760px){#app{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:56px minmax(0,1fr) 62px!important;grid-template-areas:"top" "main" "side"!important}#side{flex-direction:row!important;overflow-x:auto;border:0}#side .brand{display:none}#side button{flex:0 0 72px;flex-direction:column;justify-content:center;gap:3px;padding:4px;border-left:0;font-size:11px}.grid>*{grid-column:1/-1!important}.btn{min-height:42px}}</style>
+<style>
+html,body,#menu,#setup{background:#0d75fc!important;color:#14181f}
+#splash{background:#0d75fc!important}#splash *{color:#fff!important}
+#menu h1,#menu h1 *{color:#fff!important;text-shadow:0 3px 0 #0004!important}
+#menu h1 span,#menu h1 em,#menu h1 b{color:#ffb020!important}
+#menu h1~*,#menu .mut,#menu p,#menu h1+div{color:#fff!important;opacity:1}
+#menu .btn{background:#fc8c0c;color:#111;border:0}
+#setup>h1,#setup>h2,#setup .pt h1{color:#fff}
+#menu .mlist .lks-au{background:#fff;color:#14181f;border-radius:12px;box-shadow:0 4px 0 #0003}
+#menu .lks-au h2,#menu .lks-au p,#menu .lks-au .mut{color:#14181f!important}
+#menu .mlist .lks-au button.lks-grad{background:#fc8c0c;color:#111;border-radius:8px}
+#menu .mlist .lks-au .lks-tabs{background:#eef3fb}
+#menu .mlist .lks-au .lks-tabs button.lks-on{background:#0d75fc;color:#fff!important}
+#menu .mlist .lks-au input{border-color:#d5deee;border-radius:8px}
+#menu .mlist .lks-au button.lks-forgot{color:#0b4fae}
+.cover,.pav{background:#0d75fc!important}
+tbody tr:hover,tr.me{background:#cfe8ee!important}
+.stats b{color:#0b4fae!important}
+</style>
+<style>
+#app{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) 68px!important;grid-template-areas:"top" "main" "side"!important}
+#top{margin:8px auto 0;width:calc(100% - 16px);max-width:900px;border-radius:12px;min-height:58px;flex-wrap:wrap;background:#fff!important}
+#main>*{max-width:900px;margin-left:auto;margin-right:auto}
+#side{flex-direction:row!important;justify-content:safe center;gap:6px;padding:5px 6px;overflow:auto hidden;background:#0b1f3a;border:0}
+#side .brand{display:none}#side button{flex:0 0 68px;flex-direction:column;justify-content:center;gap:2px;padding:2px;border:0!important;border-radius:10px;background:#12294a;font-size:11px}#side button.on{background:#1479ff}#side svg{width:24px;height:24px}
+.pt,#lumain>h2{background:#fff;border-radius:12px;padding:10px;text-align:center;justify-content:center}.pt h1,#lumain>h2{color:#111!important;text-transform:uppercase;font-size:28px;margin-right:0}.pt .mut{width:100%}
+.pn>header h3,.uc>b:first-child{font-size:18px;display:block;text-align:center;text-transform:uppercase}
+.kv{background:#fff;border:1px solid #d5deee!important;border-radius:8px;padding:12px;margin-bottom:5px;font-size:15px}.kv b{font:800 18px var(--cond)}
+.tabs{border:0;gap:6px}.tabs button{flex:1;background:#1479ff;color:#fff;border-radius:8px;padding:11px}.tabs button.on{background:#ff8a00;color:#111}
+.tiles>div{background:#12243d;color:#fff;border:0}.tiles .mut,.tiles small{color:#c5d2e8}
+th{background:#0b4fae;color:#fff}td{border-top:3px solid #1479ff;padding:11px 8px;font-size:14px;background:#f7f7f7}tr.me td{background:#bfe0e6}td:first-child{font-weight:800}
+.sq{display:grid;grid-template-columns:56px 1fr auto;gap:4px 10px;align-items:center;background:#fff;border-radius:8px;padding:8px;margin-bottom:5px;cursor:pointer;color:#111}
+.sq .no{font:800 26px var(--cond);text-align:center}.sq .no small{display:block;font-size:13px;background:#ffd21f;border-radius:5px}.sq .no .DEF{background:#5fd0ff}.sq .no .ATT{background:#fc8c0c}.sq .no .GK{background:#6ee04a}
+.sq b.n{font:800 19px var(--cond);text-transform:uppercase}.sq .r{background:#d93a1c;color:#fff;font:800 26px var(--cond);border-radius:6px;padding:4px 10px}.sq .r.h{background:#2fa83a}.sq .r.m{background:#d9b400}
+.sq .f{grid-column:2/4;display:flex;justify-content:space-between;background:#eee;border-radius:5px;padding:4px 8px;font-size:13px}
+</style>
+<script>
+RN.squad=()=>{const all=sen(G.me),list=all.filter(p=>sqF=='all'||p.pos==sqF).sort((a,b)=>b.r-a.r);
+$('main').innerHTML=`<div class="pt"><h1>Squad</h1><span class="mut">${all.length} players under contract</span></div><div class="tabs">${['all',...POS].map(k=>`<button class="${sqF==k?'on':''}" onclick="setSqF('${k}')">${k.toUpperCase()}</button>`).join('')}</div>`+list.map((p,i)=>`<div class="sq" onclick="openP('${p.id}')"><div class="no">${p.no||i+1}<small class="${p.pos}">${p.role}</small></div><div><b class="n">${esc(p.n)}</b><div class="mut">${p.age}, ${esc(p.nat)}</div></div><span class="r ${p.r>=75?'h':p.r>=60?'m':''}">${Math.round(p.r)}</span><div class="f"><span>⚡ ${Math.round(p.cond??100)}%</span><span>P ${p.ap||0}</span><span>⚽ ${p.g||0}</span><span>🤝 ${p.a||0}</span><b>${(avgR(p)||6.5).toFixed(1)}</b></div></div>`).join('')};
+</script>
+<style>#menu .mm{max-width:480px;justify-content:flex-start}#menu .mm .logo{background:#fff;color:#111!important;text-shadow:none;text-align:center;text-transform:uppercase;font-size:44px;border-radius:12px 12px 0 0;padding:18px 10px 8px;position:relative;z-index:1}#menu .mm .logo span{color:#0d75fc!important}#menu .mm .tag1{background:#fff;color:#111;text-align:center;margin:0 0 14px;padding:0 0 12px;border-radius:0 0 12px 12px;border-bottom:5px solid #fc8c0c;position:relative;z-index:1}#menu .follow{justify-content:center;color:#fff}#menu .follow a{background:#fc8c0c;color:#111!important;border:0}</style></body></html>
