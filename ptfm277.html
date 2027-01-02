@@ -949,7 +949,7 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
  
  <script>
   // LKS ads: full-screen break with native ad in the centre and banner at the bottom
-  var AD_GAP = 90000, AD_WAIT = 5, lastAd = 0;   // ms between ads, seconds before Close
+  var AD_GAP = 180000, AD_WAIT = 10, lastAd = 0;   // ms between ads, seconds before Close
   var NATIVE_AD = '<script async data-cfasync="false" src="https://pl28009983.profitablecpmratenetwork.com/17c524ebffec1d4c0ad03c2a8859a925/invoke.js"><\/script><div id="container-17c524ebffec1d4c0ad03c2a8859a925"></div>';
   var BANNER_AD = "<script>atOptions={'key':'f6ae19497a74d6460e556753c11983cf','format':'iframe','height':50,'width':320,'params':{}};<\/script><script src='https://www.highperformanceformat.com/f6ae19497a74d6460e556753c11983cf/invoke.js'><\/script>";
   function writeAd(frame, code) {
@@ -959,7 +959,7 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
     d.close();
   }
   function showAd() {
-    if (window.adOn || !navigator.onLine || Date.now() - lastAd < AD_GAP) return;
+    if (window.adOn || !navigator.onLine || document.getElementById("app").style.display !== "grid" || Date.now() - lastAd < AD_GAP) return;
     lastAd = Date.now();
     window.adOn = true;   // the match clock waits while this is true
     var o = document.createElement("div");
@@ -979,7 +979,13 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
       var b = mid.contentDocument && mid.contentDocument.body;
       if (b) mid.style.height = Math.max(300, b.scrollHeight) + "px";
     }, 500);
-    close.onclick = function () { clearInterval(fit); o.remove(); window.adOn = false; };
+    var box = o.querySelector(".ad-mid"), dir = 2;
+    var scroll = setInterval(function () {
+      var max = box.scrollHeight - box.clientHeight;
+      if (box.scrollTop >= max - 1) dir = -2; else if (box.scrollTop <= 0) dir = 2;
+      box.scrollTop += dir;
+    }, 30);
+    close.onclick = function () { clearInterval(scroll); clearInterval(fit); o.remove(); window.adOn = false; };
   }
 </script>
 
@@ -991,6 +997,7 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
 .tl{position:relative;height:8px;border-radius:4px;background:var(--ln);margin:6px 0}.tl i{position:absolute;top:0;bottom:0;background:var(--green)}.tl u{position:absolute;top:-3px;width:3px;height:14px;background:#fff}
 .fxr{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--ln)}.fxr>div{display:flex;align-items:center;gap:6px;min-width:0}.fxr>div:last-child{flex-direction:row-reverse;text-align:right}.fxr>b{text-align:center;font:800 15px var(--cond)}
 .uc{background:var(--pn2);border:1px solid var(--ln);border-radius:6px;padding:10px;margin-bottom:8px;overflow-x:auto}#menu .mlist input{display:block;width:100%;box-sizing:border-box;margin:4px 0;padding:8px}.pcard{background:#fff;color:#17102a;border-radius:16px;overflow:hidden;margin-bottom:10px;text-align:center;box-shadow:0 10px 28px rgba(76,29,149,.25)}.cover{height:90px;background:linear-gradient(135deg,#4c1d95,#8b5cf6 48%,#06b6d4)}.who{padding:0 12px 14px}.who .pav{width:76px;height:76px;font-size:32px;margin-top:-38px;border:4px solid #fff}.stats{display:flex;gap:6px;margin:10px 0}.stats div{flex:1;background:#f1e8ff;border-radius:10px;padding:8px 2px;font-size:11px}.stats b{display:block;font-size:15px;color:#5b21b6}.pcard .btn:not(.p){color:#17102a;background:#f1e8ff}.pav{display:inline-flex;width:40px;height:40px;flex:none;border-radius:50%;align-items:center;justify-content:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d28d9,#06b6d4)}.prow{display:flex;gap:10px;align-items:center;cursor:pointer}.uc input,.uc select{max-width:100%;margin:3px 0;padding:7px}</style>
+<script>if(navigator.onLine){const l=document.querySelector("#menu .mlist");if(l)l.innerHTML="<p class=mut>Connecting…</p>"}</script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 (()=>{
@@ -1256,7 +1263,7 @@ function open_(){if(started||!auth)return;started=true;buildWorld();G=W;
 auth.onAuthStateChanged(async u=>{if(me&&me!==u?.uid){msgs=[];peer=null;location.reload();return}if(!u){me=null;show('menu');form(authUI());return}me=u.uid;
  let site;try{site=(await db.doc('users/'+me).get()).data()}catch(e){form('<p>Could not load your account: '+esc(e.message)+'</p>');return}
  if(!site){form('Choose your player name (3-20 characters)<br><input id=nn maxlength=20><button class="btn s" onclick="luName()">Save name</button><p id=lerr class=mut></p>');return}
- form('<button class="p" onclick="show(\'home\')">Enter the universe<small>'+esc(site.name)+'</small></button>');const a=ref('u_players',me);await db.runTransaction(async t=>{const d=(await t.get(a)).data();if(d?.cash==null)t.set(a,{name:site.name,cash:250000},{merge:true});else if(d.name!=site.name)t.update(a,{name:site.name})});
+ form('<button class="p" onclick="show(\'home\')">Enter the universe<small>'+esc(site.name)+' · '+esc(u.email)+'</small></button>');const a=ref('u_players',me);await db.runTransaction(async t=>{const d=(await t.get(a)).data();if(d?.cash==null)t.set(a,{name:site.name,cash:250000},{merge:true});else if(d.name!=site.name)t.update(a,{name:site.name})});
  const watch=(q,f)=>q.onSnapshot(s=>{f(s);render()},e=>toast('Database blocked: '+e.message));const map=s=>Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));
  watch(db.collection('profiles'),s=>profiles=map(s));watch(db.collection('u_players'),s=>{players=map(s);ready.players=1});watch(db.collection('u_clubs'),s=>{clubs=map(s);ready.clubs=1});watch(db.collection('u_acts').where('season','==',S),s=>{acts=map(s);Object.values(acts).forEach(a=>a.src&&scout(a.src));for(const k in done)delete done[k];ready.acts=1});
  const inbox={};['to','from'].forEach(k=>watch(db.collection('u_msgs').where(k,'==',me),s=>{Object.assign(inbox,map(s));msgs=Object.entries(inbox).map(([id,d])=>({id,...d}))}));
@@ -1277,13 +1284,14 @@ window.save=()=>{if(!['tactics','training'].includes(tab)||!me)return;const c=CL
 window.openP=id=>{show('market');pview=id;view();$('main').scrollTop=0};
 window.luM=v=>{mSel=+v;document.activeElement.blur();view()};window.luMT=v=>{mTab=v;view()};window.luTr=f=>{G.tr=f;save();render()};
 window.luCl=l=>{clg=l;document.activeElement.blur();view()};
-window.show=k=>{viewId=me;if(k!=tab){if(k!='finance')cview=null;pview=null}else cview=pview=null;if(k=='menu'||!me)return oldShow('menu');if(!PAGES.some(p=>p[0]==k))k='home';tab=k;cur=k;$('menu').style.display=$('setup').style.display='none';$('app').style.display='grid';render();$('main').scrollTop=0};
+window.show=k=>{const moved=tab!=k||$('app').style.display!='grid';viewId=me;if(k!=tab){if(k!='finance')cview=null;pview=null}else cview=pview=null;if(k=='menu'||!me)return oldShow('menu');if(!PAGES.some(p=>p[0]==k))k='home';tab=k;cur=k;$('menu').style.display=$('setup').style.display='none';$('app').style.display='grid';render();$('main').scrollTop=0;if(moved&&['home','match','comps'].includes(k))showAd()};
 window.render=()=>{if(!me||$('app').style.display!='grid')return;
  $('side').innerHTML=`<div class="brand">STM<span>27</span></div>`+PAGES.map(([k,n])=>`<button class="${tab==k?'on':''}" onclick="show('${k}')"><svg viewBox="0 0 24 24"><path d="${ICO[k]}"/></svg><span>${n}</span></button>`).join('');
  const i=myClub(),c=i>=0?W.clubs[CL[i].cid]:null;document.documentElement.style.setProperty('--club',c&&c.col!='#111'?c.col:'#2b2b33');
  $('top').innerHTML=`${av(me)}${c?crest(c,30):''}<div style="min-width:0"><div class="cn">${nm(me)}</div><div class="mut">${esc(role(me))}</div></div><div class="sp"></div><div class="stat"><span class="mut">Cash</span><b>${eur(players[me]?.cash||0)}</b></div>`;
  if(['squad','tactics','training'].includes(tab))return squadScreen();
  if(!$('lumain'))$('main').innerHTML='<div id="clock" class="mut" style="margin-bottom:8px"></div><div id="lumain"></div>';view()};
+drawMenu();
 open_();
 
 })();
