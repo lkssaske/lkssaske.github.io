@@ -1250,7 +1250,7 @@ function claim(u,name){const b=db.batch();b.set(db.doc('names/'+name.toLowerCase
 let su=1;const authUI=()=>`<div class="lks-au"><h2>LKS SASKE</h2><div class="lks-tabs"><button class="${su?'lks-on':''}" onclick="luMode(1)">Sign up</button><button class="${su?'':'lks-on'}" onclick="luMode(0)">Log in</button></div>
 <button class="lks-btn" onclick="luAuth(2)"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google</button>
 <button class="lks-btn lks-grad" onclick="$('lf').hidden=false;$('le').focus()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></svg> Continue with email</button>
-<form id="lf" hidden onsubmit="luAuth(su);return false"><input id="le" type="email" placeholder="Email" autocomplete="email" required><input id="lp" type="password" placeholder="Password" minlength="6" required><button class="lks-btn lks-grad">${su?'Sign up':'Log in'}</button></form>
+<form id="lf" hidden onsubmit="luAuth(${su});return false"><input id="le" type="email" placeholder="Email" autocomplete="email" required><input id="lp" type="password" placeholder="Password" minlength="6" required><button class="lks-btn lks-grad">${su?'Sign up':'Log in'}</button></form>
 <button class="lks-forgot" onclick="luAuth(3)">Forgot password?</button><p id="lerr" role="status"></p></div>`;
 function open_(){if(started||!auth)return;started=true;buildWorld();G=W;
 auth.onAuthStateChanged(async u=>{if(me&&me!==u?.uid){msgs=[];peer=null;location.reload();return}if(!u){me=null;show('menu');form(authUI());return}me=u.uid;
