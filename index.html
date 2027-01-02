@@ -1945,6 +1945,9 @@
 #dlg .go{width:100%;padding:13px;margin-top:6px;border-radius:12px;background:#6d28d9;color:#fff}#dlg .link{display:block;margin:14px auto 0;color:#6d28d9}
 #dlg .google{width:100%;padding:12px;border:1px solid #dadce0;border-radius:12px;background:#fff;color:#1f1f1f}#dlg .google img{vertical-align:-4px;margin-right:8px}#dlg .or{text-align:center;color:#6f6682;margin:12px 0}
 #dlg{font-family:Inter,system-ui,sans-serif}#dlg button{cursor:pointer}
+#dlg.auth{background:#ebe2fb;color:#17102a;border-radius:24px}#dlg.auth::backdrop{background:radial-gradient(circle at 20% 15%,#b43cc8,transparent 55%),linear-gradient(160deg,#7c3aed,#4361ee);opacity:.96}
+#dlg.auth h2{text-align:center;padding:0 30px}#dlg.auth .google,#dlg.auth .mail,#dlg.auth .go{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:48px;margin:10px 0 0;padding:12px;border:0;border-radius:99px}
+#dlg.auth .google img{margin:0}#dlg.auth .mail,#dlg.auth .go{background:linear-gradient(90deg,#8b5cf6,#d946ef,#ec4899);color:#fff}#dlg.auth input{margin-top:10px;border-radius:14px;background:#fff;color:#17102a}
 </style>
 </head>
 
@@ -2916,24 +2919,30 @@ const nopic = c => {
 };
 const av = c => `<img class="av" src="${nopic(c)}" alt="">`;
 let myColor, colorStop;
-function openAuth(signup) {
+function openAuth(signup = true) {
   const d = $("#dlg");
-  d.innerHTML = `<button class="x" aria-label="Close">✕</button><h2>${signup ? "Create your account" : "Welcome back"}</h2>
-  <div class="tabs"><button data-t="0" class="${signup ? "" : "on"}">Log in</button><button data-t="1" class="${signup ? "on" : ""}">Sign up</button></div>
-  <button class="google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google</button><p class="or">or use email</p>
-  <form>${signup ? '<label>Name<input id="n" maxlength="20" autocomplete="username" required></label>' : ""}
-  <label>Email<input id="e" type="email" autocomplete="email" required></label>
-  <label>Password<input id="p" type="password" minlength="6" required></label>
-  <button class="go">${signup ? "Create account" : "Log in"}</button></form>
-  ${signup ? "" : '<button class="link" id="fg">Forgot password?</button>'}<p id="msg" role="status"></p>`;
+  d.className = "auth";
+  d.innerHTML = `<button class="x" aria-label="Close">✕</button><h2>LKS SASKE</h2>
+  <div class="tabs"><button data-t="1" class="${signup ? "on" : ""}">Sign up</button><button data-t="0" class="${signup ? "" : "on"}">Log in</button></div>
+  <button class="google"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google</button>
+  <button class="mail"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></svg> Continue with email</button>
+  <form hidden><input id="e" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+  <input id="p" type="password" placeholder="Password" aria-label="Password" minlength="6" autocomplete="${signup ? "new-password" : "current-password"}" required>
+  <button class="go">${signup ? "Sign up" : "Log in"}</button></form>
+  <button class="link">Forgot password?</button><p id="msg" role="status"></p>`;
   const off = () => !ready && (msg("Accounts are not switched on yet."), true);
+  const form = d.querySelector("form"), fail = e => msg(nice(e));
   d.querySelector(".x").onclick = () => d.close();
   d.querySelectorAll("[data-t]").forEach(b => b.onclick = () => openAuth(+b.dataset.t));
-  d.querySelector(".google").onclick = () => off() || auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => msg(nice(e)));
-  d.querySelector("form").onsubmit = ev => { ev.preventDefault(); if (off()) return;
-    signup ? signUp() : auth.signInWithEmailAndPassword($("#e").value, $("#p").value).catch(e => msg(nice(e))); };
-  if ($("#fg")) $("#fg").onclick = () => off() || auth.sendPasswordResetEmail($("#e").value)
-    .then(() => msg("If that email has an account, a reset link is on its way.")).catch(e => msg(nice(e)));
+  d.querySelector(".google").onclick = () => off() || auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail);
+  d.querySelector(".mail").onclick = () => { form.hidden = false; $("#e").focus(); };
+  form.onsubmit = ev => { ev.preventDefault(); if (off()) return;
+    const a = $("#e").value.trim(), b = $("#p").value;
+    (signup ? auth.createUserWithEmailAndPassword(a, b) : auth.signInWithEmailAndPassword(a, b)).catch(fail); };
+  d.querySelector(".link").onclick = () => { if (off()) return;
+    const i = $("#e");
+    if (!i.value || !i.checkValidity()) { form.hidden = false; i.focus(); return msg("Type your email, then tap Forgot password again."); }
+    auth.sendPasswordResetEmail(i.value).then(() => msg("If that email has an account, a reset link is on its way.")).catch(fail); };
   if (!d.open) d.showModal();
 }
 function askName() {
@@ -2991,30 +3000,11 @@ function authBox() {
     chip.querySelector(".menu button").onclick = () => auth.signOut();
   } else {
     chip.innerHTML = '<button class="chipbtn in">Log in</button>';
-    chip.firstChild.onclick = () => openAuth();
+    chip.firstChild.onclick = () => openAuth(0);
     box.hidden = !!$("section[data-ch]");
     box.innerHTML = '<button>Log in or sign up</button>';
     box.firstChild.onclick = () => openAuth();
   }
-}
-
-async function signUp() {
-  signingUp = true;
-  try { await createAccount(); } finally { signingUp = false; }
-}
-async function createAccount() {
-  if (!ready) return msg("Accounts are not switched on yet.");
-  const name = $("#n").value.trim().replace(/\s+/g, " "), key = name.toLowerCase();
-  const email = $("#e").value.trim(), pass = $("#p").value;
-  if (!/^[^\/"\\]{3,20}$/.test(name)) return msg("Name must be 3-20 characters, without / \\ or double quotes.");
-  try {
-    if ((await db.doc("names/" + key).get()).exists) return msg("That name already exists, try another name.");
-    const { user } = await auth.createUserWithEmailAndPassword(email, pass);
-    const b = db.batch();
-    b.set(db.doc("names/" + key), { uid: user.uid });
-    b.set(db.doc("users/" + user.uid), { name, email: user.email, status: "safe", paid: 0 });
-    await b.commit().catch(async e => { await user.delete(); throw new Error("Could not create the account. Try another name."); });
-  } catch (e) { msg(nice(e)); }
 }
 
 // ===== active / last seen =====
