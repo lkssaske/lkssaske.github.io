@@ -129,10 +129,16 @@ th.fix,td.fix{position:sticky;left:0;background:var(--pn);z-index:1}th.fix{backg
 .abil{flex-direction:row;align-items:center;width:100%;margin:0;justify-content:space-between}.abil .big{font-size:36px}
 .mm{justify-content:flex-start;padding-top:36px}.mm .sk{opacity:.18;max-width:80%;height:55%}.mm .logo{font-size:46px}
 .score .tm{font-size:14px;flex-direction:column;gap:2px}.score .sc{font-size:32px}.sk-say{left:14px;bottom:5vh}.sk-intro img{left:-20vw;max-width:none}}
-</style><style>#menu .au{background:#ebe2fb;color:#17102a;border-radius:24px;padding:20px;text-align:center}#menu .au h2{margin:0 0 12px}
-#menu .au button{cursor:pointer;font:700 15px system-ui,sans-serif;color:inherit;border:0;background:none}#menu .au .tb{display:flex;background:#fff8;border-radius:12px;padding:4px}#menu .au .tb button{flex:1;padding:8px;border-radius:9px}#menu .au .tb .on{background:#fff;color:#5b21b6}
-#menu .au .pl{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:48px;margin-top:10px;border-radius:99px;background:#fff}#menu .au .gr{background:linear-gradient(90deg,#8b5cf6,#d946ef,#ec4899);color:#fff}
-#menu .au input{border:1px solid #cbb8ee;border-radius:14px;background:#fff;color:#17102a;margin-top:10px}#menu .au .fg{margin-top:14px;color:#6d28d9}</style>
+</style><style>#menu .mlist .lks-au{background:#ebe2fb;color:#17102a;border-radius:24px;padding:20px;text-align:center}#menu .mlist .lks-au h2{margin:0 0 12px}
+#menu .mlist .lks-au button{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;font:700 15px system-ui,sans-serif}#menu .mlist .lks-au button:focus-visible{outline:2px solid #6d28d9}
+#menu .mlist .lks-au .lks-tabs{display:flex;background:#fff8;border-radius:12px;padding:4px}#menu .mlist .lks-au .lks-tabs button{flex:1;padding:10px;border-radius:9px}#menu .mlist .lks-au .lks-tabs button.lks-on{background:#fff;color:#5b21b6}
+#menu .mlist .lks-au button.lks-btn{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;min-height:48px;margin-top:10px;padding:12px;border-radius:99px;background:#fff}
+#menu .mlist .lks-au button.lks-grad{background:linear-gradient(90deg,#8b5cf6,#d946ef,#ec4899);color:#fff}
+#menu .mlist .lks-au input{border:1px solid #cbb8ee;border-radius:14px;background:#fff;color:#17102a;margin-top:10px;padding:12px}#menu .mlist .lks-au button.lks-forgot{margin-top:14px;color:#6d28d9}
+#lksAd{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));background:#0b0814;color:#a89fc4}
+#lksAd button{align-self:flex-end;min-height:40px;padding:8px 18px;border:0;border-radius:99px;background:#fff;color:#17102a;font:700 14px system-ui,sans-serif;cursor:pointer}#lksAd button:disabled{opacity:.6;cursor:default}
+#lksAd .ad-mid{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:6px}#lksAd .ad-mid small{margin-top:auto}#lksAd .ad-mid iframe{width:min(100%,360px);height:300px;flex:none;border:0;border-radius:12px;background:#fff;margin-bottom:auto}
+#lksAd .ad-ban{width:320px;height:50px;flex:none;align-self:center;border:0}</style>
 </head><body>
 <div id="splash"><img src="lksinteractive.png" alt="LKS Interactive" onerror="this.outerHTML='<h2 style=color:#a855f7;font-size:40px>LKS INTERACTIVE</h2>'"></div>
 <div id="menu"></div><div id="setup"></div>
@@ -942,45 +948,38 @@ setTimeout(()=>{$('splash').classList.add('out');setTimeout(()=>$('splash').remo
  </script>
  
  <script>
-  // GameMonetize: pause the game and audio while a video ad plays
-  let adMusic = false;
-  window.SDK_OPTIONS = {
-    gameId: "xobo7giekstospfquf2w0z3sbll7nb6h",
-    onEvent: function (event) {
-      var au = document.getElementById("au");
-      switch (event.name) {
-        case "SDK_GAME_PAUSE":
-          window.adOn = true;
-          if (au && !au.paused) { adMusic = true; au.pause(); }
-          break;
-        case "SDK_GAME_START":
-          window.adOn = false;
-          if (au && adMusic) { adMusic = false; au.play().catch(function () {}); }
-          break;
-        case "SDK_READY":
-          break;
-      }
-    }
-  };
-
-  (function (a, b, c) {
-    var d = a.getElementsByTagName(b)[0];
-    if (!a.getElementById(c)) {
-      var e = a.createElement(b);
-      e.id = c;
-      e.src = "https://api.gamemonetize.com/sdk.js";
-      d.parentNode.insertBefore(e, d);
-    }
-  })(document, "script", "gamemonetize-sdk");
-
-  // one shared cooldown so ads never stack up between matches
-  var AD_GAP = 90000, lastAd = 0;
+  // LKS ads: full-screen break with native ad in the centre and banner at the bottom
+  var AD_GAP = 90000, AD_WAIT = 5, lastAd = 0;   // ms between ads, seconds before Close
+  var NATIVE_AD = '<script async data-cfasync="false" src="https://pl28009983.profitablecpmratenetwork.com/17c524ebffec1d4c0ad03c2a8859a925/invoke.js"><\/script><div id="container-17c524ebffec1d4c0ad03c2a8859a925"></div>';
+  var BANNER_AD = "<script>atOptions={'key':'f6ae19497a74d6460e556753c11983cf','format':'iframe','height':50,'width':320,'params':{}};<\/script><script src='https://www.highperformanceformat.com/f6ae19497a74d6460e556753c11983cf/invoke.js'><\/script>";
+  function writeAd(frame, code) {
+    var d = frame.contentDocument;
+    d.open();
+    d.write('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><body style="margin:0;text-align:center">' + code);
+    d.close();
+  }
   function showAd() {
-    if (Date.now() - lastAd < AD_GAP) return;
-    if (typeof sdk !== "undefined" && typeof sdk.showBanner === "function") {
-      lastAd = Date.now();
-      sdk.showBanner();
-    }
+    if (window.adOn || !navigator.onLine || Date.now() - lastAd < AD_GAP) return;
+    lastAd = Date.now();
+    window.adOn = true;   // the match clock waits while this is true
+    var o = document.createElement("div");
+    o.id = "lksAd";
+    o.setAttribute("role", "dialog");
+    o.setAttribute("aria-label", "Advertisement");
+    o.innerHTML = '<button disabled>Close in ' + AD_WAIT + 's</button><div class="ad-mid"><small>Advertisement</small><iframe title="Advertisement"></iframe></div><iframe class="ad-ban" title="Banner advertisement" scrolling="no"></iframe>';
+    document.body.appendChild(o);
+    var mid = o.querySelector(".ad-mid iframe"), close = o.querySelector("button"), left = AD_WAIT;
+    writeAd(mid, NATIVE_AD);
+    writeAd(o.querySelector(".ad-ban"), BANNER_AD);
+    var count = setInterval(function () {
+      if (--left > 0) close.textContent = "Close in " + left + "s";
+      else { clearInterval(count); close.disabled = false; close.textContent = "\u2715 Close"; }
+    }, 1000);
+    var fit = setInterval(function () {
+      var b = mid.contentDocument && mid.contentDocument.body;
+      if (b) mid.style.height = Math.max(300, b.scrollHeight) + "px";
+    }, 500);
+    close.onclick = function () { clearInterval(fit); o.remove(); window.adOn = false; };
   }
 </script>
 
@@ -1248,11 +1247,11 @@ function payout(){if(!ready.clubs||!ready.acts||!ready.players||Date.now()<kick(
 let started=false;
 const checkName=n=>{if(!/^[^\/"\\]{3,20}$/.test(n))throw Error('Name must be 3-20 characters, without / \\ or quotes')};
 function claim(u,name){const b=db.batch();b.set(db.doc('names/'+name.toLowerCase()),{uid:u.uid});b.set(db.doc('users/'+u.uid),{name,email:u.email,status:'safe',paid:0});return b.commit()}
-let su=1;const authUI=()=>`<div class="au"><h2>LKS SASKE</h2><div class="tb"><button class="${su?'on':''}" onclick="luMode(1)">Sign up</button><button class="${su?'':'on'}" onclick="luMode(0)">Log in</button></div>
-<button class="pl" onclick="luAuth(2)"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google</button>
-<button class="pl gr" onclick="$('lf').hidden=false;$('le').focus()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></svg> Continue with email</button>
-<form id="lf" hidden onsubmit="luAuth(su);return false"><input id="le" type="email" placeholder="Email" autocomplete="email" required><input id="lp" type="password" placeholder="Password" minlength="6" required><button class="pl gr">${su?'Sign up':'Log in'}</button></form>
-<button class="fg" onclick="luAuth(3)">Forgot password?</button><p id="lerr" role="status"></p></div>`;
+let su=1;const authUI=()=>`<div class="lks-au"><h2>LKS SASKE</h2><div class="lks-tabs"><button class="${su?'lks-on':''}" onclick="luMode(1)">Sign up</button><button class="${su?'':'lks-on'}" onclick="luMode(0)">Log in</button></div>
+<button class="lks-btn" onclick="luAuth(2)"><img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" width="20" height="20"> Continue with Google</button>
+<button class="lks-btn lks-grad" onclick="$('lf').hidden=false;$('le').focus()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 7 9-7"/></svg> Continue with email</button>
+<form id="lf" hidden onsubmit="luAuth(su);return false"><input id="le" type="email" placeholder="Email" autocomplete="email" required><input id="lp" type="password" placeholder="Password" minlength="6" required><button class="lks-btn lks-grad">${su?'Sign up':'Log in'}</button></form>
+<button class="lks-forgot" onclick="luAuth(3)">Forgot password?</button><p id="lerr" role="status"></p></div>`;
 function open_(){if(started||!auth)return;started=true;buildWorld();G=W;
 auth.onAuthStateChanged(async u=>{if(me&&me!==u?.uid){msgs=[];peer=null;location.reload();return}if(!u){me=null;show('menu');form(authUI());return}me=u.uid;
  let site;try{site=(await db.doc('users/'+me).get()).data()}catch(e){form('<p>Could not load your account: '+esc(e.message)+'</p>');return}
